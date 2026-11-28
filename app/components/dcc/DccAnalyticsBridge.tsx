@@ -87,7 +87,6 @@ export default function DccAnalyticsBridge() {
           path: pathname,
           handoffId,
           contextTokenPresent: hasCtx,
-          ...(fromYa ? { utmSource: yaSource } : {}),
           contentFamily,
         });
       }
