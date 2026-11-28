@@ -20,6 +20,9 @@ const NETWORK_DOMAIN_MAP: Array<[string, string]> = [
   ["saveonthestrip.com", "saveonthestrip"],
   ["feastlyspread.com", "feastlyspread"],
   ["brinkberry.com", "brinkberry"],
+  ["shuttleya.com", "shuttleya"],
+  ["limousineya.com", "limousineya"],
+  ["partybusya.com", "partybusya"],
 ];
 
 function resolveRootHostSiteId(): string {
@@ -103,7 +106,23 @@ export default function DccAnalyticsBridge() {
       }
 
       const hostLower = parsed.hostname.toLowerCase();
-      if (hostLower === window.location.hostname.toLowerCase()) return;
+      if (hostLower === window.location.hostname.toLowerCase()) {
+        const internalYaTarget = parsed.pathname === "/go/dcc-to-limousineya"
+          ? "limousineya"
+          : parsed.pathname === "/go/dcc-to-partybusya"
+            ? "partybusya"
+            : null;
+        if (internalYaTarget) {
+          enqueueClientAnalyticsEvent({
+            eventType: "cross_site_handoff_clicked",
+            site: resolveRootHostSiteId(),
+            path: window.location.pathname,
+            targetSite: internalYaTarget,
+            contentFamily: inferDccContentFamily(window.location.pathname),
+          });
+        }
+        return;
+      }
 
       const currentSiteId = resolveRootHostSiteId();
       for (const [domain, siteId] of NETWORK_DOMAIN_MAP) {
