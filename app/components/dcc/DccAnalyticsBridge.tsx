@@ -78,13 +78,16 @@ export default function DccAnalyticsBridge() {
       const qs = new URLSearchParams(window.location.search);
       const handoffId = qs.get("dcc_handoff_id") || qs.get("handoff_id") || undefined;
       const hasCtx = Boolean(qs.get("dcc_ctx") || qs.get("ctx"));
-      if (handoffId || hasCtx) {
+      const yaSource = (qs.get("utm_source") || qs.get("src") || "").toLowerCase();
+      const fromYa = yaSource === "shuttleya" || yaSource === "limousineya" || yaSource === "partybusya";
+      if (handoffId || hasCtx || fromYa) {
         enqueueClientAnalyticsEvent({
           eventType: "cross_site_handoff_arrived",
           site: activeSiteId,
           path: pathname,
           handoffId,
           contextTokenPresent: hasCtx,
+          ...(fromYa ? { utmSource: yaSource } : {}),
           contentFamily,
         });
       }
