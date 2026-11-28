@@ -384,6 +384,9 @@ export default function AnalyticsDashboardClient({
                   <option value="bluehillsoutpost">Blue Hills Outpost</option>
                   <option value="somersetshuttle">Somerset Amphitheater Shuttle</option>
                   <option value="welcometoalaskatours">Welcome to Alaska Tours (Contained)</option>
+                  <option value="shuttleya">ShuttleYa</option>
+                  <option value="limousineya">LimousineYa</option>
+                  <option value="partybusya">PartyBusYa</option>
                 </select>
               </div>
               <div>
