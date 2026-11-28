@@ -411,6 +411,36 @@ export const DCC_SITE_TRUTH: readonly DccPortfolioTruthRecord[] = [
       live_driver_checkin_in_catalog: false,
     },
   },
+  {
+    dcc_id: "dcc:site:limousineya",
+    id: "limousineya",
+    name: "LimousineYa",
+    url: "https://limousineya.com",
+    type: "chauffeured_transportation_discovery_and_operator_routing",
+    role: "source-checked chauffeured limousine, executive black-car, and Mercedes-Benz Sprinter comparison finder with verified operator handoffs",
+    authority: [
+      "chauffeured_limousine_comparison",
+      "executive_vs_limo_sprinter_specifications",
+      "verified_operator_booking_handoff",
+    ],
+    status: { state: "active" },
+    provenance: {
+      kind: "declared_by_site",
+      last_verified: "2026-11-28",
+      note: "Frozen transport-catalog.v1 snapshot stays strictly separate from expiring driver check-ins and trip inquiries (driver-network.v1).",
+    },
+    booking: {
+      authority: "operator",
+      takes_payment: false,
+      finality:
+        "LimousineYa compares verified chauffeured operators and routes checkout or quote requests directly to the licensed operator; operators control live pricing, availability, payment, and expiring driver check-ins.",
+    },
+    public_claims: {
+      operates_vehicles: false,
+      claims_live_prices_or_availability: false,
+      live_driver_checkin_in_catalog: false,
+    },
+  },
 ] as const;
 
 export function getDccSiteTruth(idOrDccId: string) {

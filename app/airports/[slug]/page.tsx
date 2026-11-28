@@ -223,6 +223,29 @@ export default async function AirportPage({
         </div>
       </section>
 
+      <section className="rounded-2xl border border-amber-300/25 bg-amber-400/[0.06] p-6">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="max-w-3xl">
+            <p className="text-xs font-black uppercase tracking-[0.2em] text-amber-200">
+              Chauffeured Airport Transfers &amp; Executive Sprinters · LimousineYa
+            </p>
+            <h2 className="mt-1.5 text-xl font-bold text-white">
+              Need flight-tracked chauffeured pickup or a luggage-ready Mercedes-Benz Sprinter at {airport.iata}?
+            </h2>
+            <p className="mt-2 text-sm leading-6 text-zinc-300">
+              Compare verified chauffeured stretch limousines, executive SUVs, and forward-facing Executive Sprinters by seated + suitcase capacity, terminal pickup protocol, and complimentary flight-delay grace periods on LimousineYa.
+            </p>
+          </div>
+          <a
+            href={`/go/dcc-to-limousineya?airport=${encodeURIComponent(airport.iata)}&city=${encodeURIComponent(airport.cityName)}&state=${encodeURIComponent(airport.state)}&search_path=airport_p2p&source_page=${encodeURIComponent(`/airports/${airport.slug}`)}`}
+            data-dcc-next-step="limousineya"
+            className="rounded-xl bg-amber-300 px-4 py-3 text-xs font-black uppercase tracking-wider text-zinc-950 hover:bg-amber-200 transition"
+          >
+            Compare {airport.iata} Chauffeured Vehicles on LimousineYa →
+          </a>
+        </div>
+      </section>
+
       {nearbyAirports.length ? (
         <AirportLinksSection
           title={`Other airport options around ${airport.cityName}`}

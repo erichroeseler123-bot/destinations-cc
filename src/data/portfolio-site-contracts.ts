@@ -192,6 +192,29 @@ export const PORTFOLIO_SITE_CONTRACTS = [
     handoffRule: "Publish only source-checked corridor options; never present the retired Denver-to-Mighty-Argo shuttle as active or claim direct transportation checkout.",
   },
   {
+    id: "limousineya",
+    name: "LimousineYa",
+    canonicalUrl: "https://limousineya.com",
+    networkRole: "transportation_commerce",
+    strategy: "specialist",
+    jobKey: "chauffeured_limousine_and_sprinter_choice",
+    job: "Help travelers compare source-checked chauffeured stretch limousines, executive black cars, Executive Sprinters, and Sprinter Limousines by seated and suitcase fit, pickup protocol, waiting grace time, and hourly vs. point-to-point terms before booking with the operator.",
+    owns: [
+      "chauffeured_limousine_comparison",
+      "executive_vs_limo_sprinter_selection",
+      "verified_operator_handoff",
+    ],
+    mustNotOwn: [
+      "live_driver_checkin_in_frozen_catalog",
+      "party_bus_nightclub_catalog",
+      "shared_seat_shuttle_corridors",
+      "global_destination_intelligence",
+      "operator_fulfillment",
+    ],
+    handoffRule:
+      "Accept airport/port arrival or occasion chauffeured-service intent from DCC or sibling transport surfaces, preserve destination, airport, and party/luggage context, and keep expiring driver check-ins separate from the frozen catalog.",
+  },
+  {
     id: "partybusya",
     name: "PartyBusYa",
     canonicalUrl: "https://partybusya.com",

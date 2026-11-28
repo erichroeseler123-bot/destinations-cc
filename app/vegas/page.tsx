@@ -601,6 +601,29 @@ export default async function VegasPage() {
           />
         </section>
 
+        <section className="rounded-3xl border border-amber-400/25 bg-amber-500/[0.06] p-6 shadow-[0_16px_50px_rgba(0,0,0,0.35)]">
+          <div className="flex flex-wrap items-end justify-between gap-4">
+            <div>
+              <p className="text-xs uppercase tracking-[0.22em] text-amber-300">
+                LAS VIP Door #9 staging, Strip charters &amp; Sprinters
+              </p>
+              <h2 className="mt-2 text-2xl font-bold text-white">
+                Compare verified Las Vegas chauffeured limousines &amp; Sprinters on LimousineYa
+              </h2>
+            </div>
+            <a
+              href="/go/dcc-to-limousineya?destination=Las+Vegas&state=NV&airport=LAS&dcc_place_id=dcc%3Aplace%3Aus-nv-las-vegas-nv%3A0001&source_page=%2Fvegas"
+              data-dcc-next-step="limousineya"
+              className="rounded-xl bg-amber-400 px-4 py-3 text-sm font-black text-zinc-950 hover:bg-amber-300"
+            >
+              Compare Vegas Limos &amp; Sprinters on LimousineYa →
+            </a>
+          </div>
+          <p className="mt-3 max-w-4xl text-sm leading-7 text-zinc-300">
+            Compare NTA-certificated Las Vegas stretch limousines, super-stretch Escalades, Executive SUVs, and Mercedes-Benz Sprinter Limousines by suitcase capacity, LAS Terminal 1 Door #9 / Terminal 3 baggage-claim meet-and-greet rules, and minimum charter hours.
+          </p>
+        </section>
+
         <section className="rounded-3xl border border-white/10 bg-white/5 p-6 shadow-[0_16px_50px_rgba(0,0,0,0.35)]">
           <h2 className="text-2xl font-bold">Las Vegas FAQ</h2>
           <div className="mt-4 grid gap-3 md:grid-cols-3">

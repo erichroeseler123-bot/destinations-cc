@@ -120,4 +120,9 @@ test("overlap-risk properties are explicitly governed instead of expanded by def
   assert.equal(pby.canonicalUrl, "https://partybusya.com");
   assert.equal(pby.strategy, "specialist");
   assert.equal(includes(pby.mustNotOwn, "live_driver_checkin_in_frozen_catalog"), true);
+  const limo = getPortfolioSiteContract("limousineya");
+  assert.ok(limo);
+  assert.equal(limo.canonicalUrl, "https://limousineya.com");
+  assert.equal(limo.strategy, "specialist");
+  assert.equal(includes(limo.mustNotOwn, "live_driver_checkin_in_frozen_catalog"), true);
 });
