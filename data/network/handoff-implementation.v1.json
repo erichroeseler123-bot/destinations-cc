@@ -22,6 +22,8 @@
     {"handoff_id":"dcc:handoff:dcc-to-parr","status":"receiver_confirmed","evidence":["erichroeseler123-bot/partyatredrocks:lib/handoff/readContext.ts","erichroeseler123-bot/partyatredrocks:lib/dccSatellite.ts","erichroeseler123-bot/partyatredrocks:lib/square.ts"]},
     {"handoff_id":"dcc:handoff:dcc-to-red-rocks-fast-pass","status":"receiver_confirmed","evidence":["destinations-cc:apps/redrocksfastpass/app/handoff/dcc/route.ts"]},
     {"handoff_id":"dcc:handoff:dcc-to-shuttleya","status":"declared_only","evidence":[]},
+    {"handoff_id":"dcc:handoff:dcc-to-limousineya","status":"receiver_confirmed","evidence":["destinations-cc:app/go/dcc-to-limousineya/route.ts","erichroeseler123-bot/limousineya:app/handoff/dcc/route.ts"]},
+    {"handoff_id":"dcc:handoff:dcc-to-partybusya","status":"receiver_confirmed","evidence":["destinations-cc:app/go/dcc-to-partybusya/route.ts","erichroeseler123-bot/partybusya:app/handoff/dcc/route.ts"]},
     {"handoff_id":"dcc:handoff:dcc-to-420","status":"receiver_confirmed","evidence":["destinations-cc:apps/420-airport-pickup/lib/handoff/readContext.ts"]},
     {"handoff_id":"dcc:handoff:dcc-to-french-quarter-orientation","status":"context_handoff","evidence":["destinations-cc:PR#47"]},
     {"handoff_id":"dcc:handoff:dcc-to-dells","status":"declared_only","evidence":[]},

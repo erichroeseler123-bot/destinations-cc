@@ -136,6 +136,38 @@ export default function TransportationPage() {
 
         <RideOptionsCard venueSlug="red-rocks-amphitheatre" sourcePage="/transportation" />
 
+        <section className="rounded-3xl border border-cyan-400/25 bg-cyan-500/[0.06] p-6">
+          <div className="flex flex-wrap items-end justify-between gap-4">
+            <div>
+              <p className="text-xs uppercase tracking-[0.22em] text-cyan-300">
+                Chauffeured limousines, black cars &amp; Mercedes-Benz Sprinters
+              </p>
+              <h2 className="mt-2 text-2xl font-bold text-white">
+                Airport transfers, Executive Sprinters &amp; stretch limousines on LimousineYa
+              </h2>
+            </div>
+            <div className="flex flex-wrap gap-3">
+              <a
+                href="/go/dcc-to-limousineya?search_path=airport_p2p&source_page=%2Ftransportation"
+                data-dcc-next-step="limousineya"
+                className="rounded-xl bg-cyan-300 px-4 py-3 text-sm font-black text-zinc-950 hover:bg-cyan-200"
+              >
+                Compare Chauffeured Vehicles on LimousineYa →
+              </a>
+              <a
+                href="/go/dcc-to-limousineya?target_path=%2Fsprinters&source_page=%2Ftransportation"
+                data-dcc-next-step="limousineya-sprinters"
+                className="rounded-xl border border-cyan-300/40 bg-black/30 px-4 py-3 text-sm font-bold text-cyan-100 hover:bg-white/10"
+              >
+                Executive vs. Limo Sprinters →
+              </a>
+            </div>
+          </div>
+          <p className="mt-3 max-w-4xl text-sm leading-7 text-zinc-300">
+            When luggage fit, baggage-claim meet-and-greet vs. curbside pickup, flight-tracked waiting grace periods, or forward-facing Executive Sprinters vs. lounge Sprinter Limousines matter more than shared corridor seats, continue to LimousineYa. Expiring driver check-ins and live operator pricing stay separate from the frozen catalog.
+          </p>
+        </section>
+
         <section className="rounded-3xl border border-amber-400/25 bg-amber-500/[0.06] p-6">
           <div className="flex flex-wrap items-end justify-between gap-4">
             <div>

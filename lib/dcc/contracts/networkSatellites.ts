@@ -13,6 +13,7 @@ export type NetworkSatelliteId =
   | "gosno"
   | "partyatredrocks"
   | "shuttleya"
+  | "limousineya"
   | "welcometoneworleanstours"
   | "cruisepromenade"
   | "vibearoundtown"
@@ -72,6 +73,20 @@ export const NETWORK_SATELLITES: Record<NetworkSatelliteId, NetworkSatellite> = 
       "Origin-to-destination corridor, per-seat vs. private vehicle format, luggage/timing rules, and verified operator handoff.",
     fulfillment:
       "Operator-controlled booking handoffs (the former Denver-to-Mighty-Argo scheduled shuttle is retired and not operating).",
+    revenueMode: "operator_handoff",
+  },
+  limousineya: {
+    id: "limousineya",
+    name: "LimousineYa",
+    origin: "https://limousineya.com",
+    path: "/",
+    corridor: "chauffeured-limousine-and-sprinter",
+    travelerProblem:
+      "Travelers comparing chauffeured stretch limousines, executive black cars, Executive Sprinters, and Sprinter Limousines need cabin layout, luggage fit, waiting grace periods, and minimum-hour terms before booking.",
+    decisionCompressed:
+      "Executive vs. lounge Sprinter cabin, seated + suitcase fit, hourly vs. point-to-point terms, waiting rules, and verified operator path.",
+    fulfillment:
+      "Verified chauffeured operator referral and direct quote/booking paths (not a carrier; live driver check-ins stay separate from the frozen catalog).",
     revenueMode: "operator_handoff",
   },
   welcometoneworleanstours: {

@@ -1808,7 +1808,8 @@ export type DccSupplementalSiteId =
   | "welcometothedells"
   | "saveonthestrip"
   | "frenchquarterorientation"
-  | "partybusya";
+  | "partybusya"
+  | "limousineya";
 
 export type DccAnySiteManifestId = DccPortfolioSiteId | DccSupplementalSiteId;
 
@@ -2098,6 +2099,86 @@ export const DCC_SUPPLEMENTAL_SITE_MANIFESTS: readonly DccSupplementalSiteManife
       supports_private_trip_context: true,
       supports_public_shared_plans: false,
       cookie_name: "pby_trip_ctx",
+      cookie_flags: "Secure; HttpOnly; SameSite=Lax",
+      strips_token_from_url: true,
+      url_pii_forbidden: true,
+      forbidden_url_fields: FORBIDDEN_URL_PII_FIELDS,
+    },
+    privacy_and_security: {
+      exposes_secrets: false,
+      exposes_customer_information: false,
+      exposes_private_evidence: false,
+      exposes_commission_terms: false,
+    },
+  },
+  {
+    schema: DCC_SITE_MANIFEST_SCHEMA,
+    version: DCC_SITE_MANIFEST_VERSION,
+    site_id: "limousineya",
+    site_name: "LimousineYa",
+    canonical_domains: ["limousineya.com", "www.limousineya.com"],
+    aliases: ["limousine-ya", "dcc:site:limousineya"],
+    consumer_role:
+      "Source-checked chauffeured stretch limousine, executive black-car, Executive Sprinter, and Sprinter Limousine finder routing travelers to verified operator FareHarbor or direct checkouts while keeping expiring driver check-ins separate from the frozen catalog.",
+    dcc_universe_ids: ["chauffeured-limousine-and-sprinter"],
+    accepted_context_fields: [
+      "destination",
+      "city",
+      "state",
+      "airport",
+      "port",
+      "party_size",
+      "luggage_count",
+      "occasion",
+      "vehicle_class",
+      "search_path",
+      "dcc_place_id",
+    ],
+    emitted_context_fields: ["target", "airport", "market", "state", "party_size", "handoff_id"],
+    booking_authority: {
+      primary: "fareharbor",
+      supported_authorities: ["fareharbor", "direct_provider", "inquiry_only"],
+      takes_direct_payment: false,
+      autonomous_booking_enabled: false,
+      decision_authorization_mode: "shadow_only_no_side_effects",
+      universal_multi_provider_checkout: false,
+      finality_statement:
+        "LimousineYa compares source-checked chauffeured vehicles and routes checkout or quotes directly to the licensed operator; operators control live pricing, open calendar dates, payment, and expiring driver check-ins.",
+    },
+    natural_relationships: {
+      inbound: [
+        {
+          site_id: "destinationcommandcenter",
+          canonical_domain: "destinationcommandcenter.com",
+          journey_id: "dcc-to-limousineya",
+          relationship_type: "chauffeured_limousine_or_sprinter_handoff",
+          context_exchange: "opaque_dcc_ctx",
+        },
+      ],
+      outbound: [
+        {
+          site_id: "destinationcommandcenter",
+          canonical_domain: "destinationcommandcenter.com",
+          journey_id: "limousineya-to-dcc",
+          relationship_type: "airport_and_destination_context_handoff",
+          context_exchange: "opaque_dcc_ctx",
+        },
+      ],
+    },
+    commercial_channels: [
+      {
+        channel_id: "limousineya-fhdn-and-operator-handoffs",
+        provider: "fareharbor",
+        attribution_parameter: "asn,asn-ref,ref",
+        outcome_reporting: "click_level_only",
+        notes: "Verbatim FareHarbor Marketplace operator referral links and direct operator quote/booking exits.",
+      },
+    ],
+    context_support: {
+      mode: "private_trip_context",
+      supports_private_trip_context: true,
+      supports_public_shared_plans: false,
+      cookie_name: "ly_trip_ctx",
       cookie_flags: "Secure; HttpOnly; SameSite=Lax",
       strips_token_from_url: true,
       url_pii_forbidden: true,

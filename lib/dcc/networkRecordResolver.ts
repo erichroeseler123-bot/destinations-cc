@@ -111,6 +111,45 @@ const CURATED_OVERRIDES: Record<string, Partial<NetworkConfig> & { truthId: stri
     linkBackUrl: "https://www.welcometoneworleanstours.com/",
     linkBackCta: "Visit Welcome to New Orleans Tours",
   },
+  limousineya: {
+    truthId: "limousineya",
+    slug: "limousineya",
+    name: "LimousineYa",
+    domain: "limousineya.com",
+    canonicalUrl: "https://limousineya.com",
+    marketScopeLabel: "Vehicle & Service Scope",
+    marketScope:
+      "Chauffeured Stretch Limousines, Executive Black Cars & Mercedes-Benz Sprinters",
+    activeItemsLabel: "Active Markets",
+    activeItemsList:
+      "Las Vegas (LAS), Chicago (ORD/MDW), Honolulu (HNL), Napa & Bay Area (SFO/OAK/APC), NJ / NYC Tri-State (EWR/JFK), Miami / South Florida (MIA/FLL)",
+    description:
+      "LimousineYa is the Destination Command Center network's chauffeured-service comparison storefront. Powered by immutable transport-catalog.v1 snapshots, it separates forward-facing Executive Sprinters (with dedicated luggage bays) from perimeter-lounge Sprinter Limousines, stretch sedans, and stretch SUVs while keeping expiring driver check-ins in a separate layer.",
+    providerModel:
+      "Disclosed FareHarbor Marketplace operator referrals & direct licensed operator booking/quote exits (no house payment capture)",
+    activeItems: [
+      {
+        name: "Mercedes-Benz Sprinters",
+        desc: "Side-by-side comparison of Executive Sprinters vs. Sprinter Limousines",
+        url: "https://limousineya.com/sprinters",
+      },
+      {
+        name: "Airport & Point-to-Point",
+        desc: "Flight-tracked chauffeured arrivals with verified waiting grace and luggage fit",
+        url: "https://limousineya.com/?path=airport_p2p",
+      },
+      {
+        name: "Verified Chauffeured Companies",
+        desc: "Licensed operator profiles with sourced vehicle_match and cancellation terms",
+        url: "https://limousineya.com/companies",
+      },
+    ],
+    linkBackTitle: "LimousineYa",
+    linkBackDesc:
+      "Compare source-checked chauffeured limousines, black cars, and Mercedes-Benz Sprinters.",
+    linkBackUrl: "https://limousineya.com/",
+    linkBackCta: "Visit LimousineYa.com",
+  },
 };
 
 function formatAuthorityLabel(value: string): string {

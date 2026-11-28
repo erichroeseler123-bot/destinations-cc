@@ -507,6 +507,32 @@ export async function renderPortPage(
           </div>
         </section>
       ) : null}
+      {port.slug === "honolulu" || port.slug === "san-francisco" || port.slug === "miami" ? (
+        <section className="max-w-6xl mx-auto px-6 pt-6">
+          <div className="rounded-2xl border border-amber-400/35 bg-slate-900/90 p-5 shadow-lg">
+            <div className="flex flex-wrap items-center justify-between gap-4">
+              <div className="max-w-3xl">
+                <div className="text-xs font-bold uppercase tracking-wider text-amber-300">
+                  Chauffeured Port &amp; Airport Vehicles · LimousineYa Comparison
+                </div>
+                <h2 className="mt-1 text-lg font-bold text-white">
+                  Compare luggage-verified Executive Sprinters, SUVs, and stretch limousines for {port.name}
+                </h2>
+                <p className="mt-1 text-xs sm:text-sm text-slate-300">
+                  Traveling with cruise suitcases? Compare forward-facing Mercedes-Benz Executive Sprinters (with dedicated rear luggage bays) against lounge Sprinter Limousines and executive SUVs before booking directly with the licensed operator.
+                </p>
+              </div>
+              <a
+                href={`/go/dcc-to-limousineya?port=${encodeURIComponent(port.slug)}&destination=${encodeURIComponent(port.name)}&search_path=airport_p2p&source_page=${encodeURIComponent(`/ports/${port.slug}`)}`}
+                data-dcc-next-step="limousineya"
+                className="rounded-xl bg-amber-400 px-4 py-2.5 text-xs font-bold text-slate-950 hover:bg-amber-300 transition"
+              >
+                Compare Chauffeured Vehicles on LimousineYa →
+              </a>
+            </div>
+          </div>
+        </section>
+      ) : null}
       {excursionProfile ? (
         <div className="max-w-6xl mx-auto px-6 pt-6">
           <PortDayExcursionCatalogSection
