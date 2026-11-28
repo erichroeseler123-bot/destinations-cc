@@ -507,7 +507,7 @@ export async function renderPortPage(
           </div>
         </section>
       ) : null}
-      {port.slug === "honolulu" || port.slug === "san-francisco" || port.slug === "miami" ? (
+      {port.slug === "honolulu" || port.slug === "san-francisco" || port.slug === "portmiami" || port.slug === "miami" ? (
         <section className="max-w-6xl mx-auto px-6 pt-6">
           <div className="rounded-2xl border border-amber-400/35 bg-slate-900/90 p-5 shadow-lg">
             <div className="flex flex-wrap items-center justify-between gap-4">
