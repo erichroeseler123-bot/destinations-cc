@@ -105,4 +105,13 @@ test("Measured two-way DCC <-> LimousineYa handoffs preserve context and redirec
   assert.equal(inUrl.pathname, "/airports/harry-reid-international-airport");
   assert.equal(inUrl.searchParams.get("handoff_from"), "limousineya");
   assert.equal(inUrl.searchParams.get("handoff_id"), returnToken.token.handoffId);
+
+  const portMiamiRes = getInboundLimousineYa(
+    new NextRequest(
+      "https://www.destinationcommandcenter.com/handoff/limousineya?target=port-miami&state=fl",
+    ),
+  );
+  assert.equal(portMiamiRes.status, 307);
+  const portMiamiUrl = new URL(portMiamiRes.headers.get("location") || "");
+  assert.equal(portMiamiUrl.pathname, "/ports/portmiami");
 });
