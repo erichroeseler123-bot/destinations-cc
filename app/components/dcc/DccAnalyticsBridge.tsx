@@ -20,6 +20,9 @@ const NETWORK_DOMAIN_MAP: Array<[string, string]> = [
   ["saveonthestrip.com", "saveonthestrip"],
   ["feastlyspread.com", "feastlyspread"],
   ["brinkberry.com", "brinkberry"],
+  ["shuttleya.com", "shuttleya"],
+  ["limousineya.com", "limousineya"],
+  ["partybusya.com", "partybusya"],
 ];
 
 function resolveRootHostSiteId(): string {
@@ -75,7 +78,9 @@ export default function DccAnalyticsBridge() {
       const qs = new URLSearchParams(window.location.search);
       const handoffId = qs.get("dcc_handoff_id") || qs.get("handoff_id") || undefined;
       const hasCtx = Boolean(qs.get("dcc_ctx") || qs.get("ctx"));
-      if (handoffId || hasCtx) {
+      const yaSource = (qs.get("utm_source") || qs.get("src") || "").toLowerCase();
+      const fromYa = yaSource === "shuttleya" || yaSource === "limousineya" || yaSource === "partybusya";
+      if (handoffId || hasCtx || fromYa) {
         enqueueClientAnalyticsEvent({
           eventType: "cross_site_handoff_arrived",
           site: activeSiteId,
@@ -103,7 +108,23 @@ export default function DccAnalyticsBridge() {
       }
 
       const hostLower = parsed.hostname.toLowerCase();
-      if (hostLower === window.location.hostname.toLowerCase()) return;
+      if (hostLower === window.location.hostname.toLowerCase()) {
+        const internalYaTarget = parsed.pathname === "/go/dcc-to-limousineya"
+          ? "limousineya"
+          : parsed.pathname === "/go/dcc-to-partybusya"
+            ? "partybusya"
+            : null;
+        if (internalYaTarget) {
+          enqueueClientAnalyticsEvent({
+            eventType: "cross_site_handoff_clicked",
+            site: resolveRootHostSiteId(),
+            path: window.location.pathname,
+            targetSite: internalYaTarget,
+            contentFamily: inferDccContentFamily(window.location.pathname),
+          });
+        }
+        return;
+      }
 
       const currentSiteId = resolveRootHostSiteId();
       for (const [domain, siteId] of NETWORK_DOMAIN_MAP) {

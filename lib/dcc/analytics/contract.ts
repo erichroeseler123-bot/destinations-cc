@@ -41,6 +41,8 @@ export type CanonicalAnalyticsSiteId =
   | "bluehillsoutpost"
   | "somersetshuttle"
   | "shuttleya"
+  | "limousineya"
+  | "partybusya"
   | "laketahoebus"
   | "sedonajeep"
   | "redrocksfastpass"
@@ -449,15 +451,43 @@ export const ANALYTICS_SITE_REGISTRY: readonly AnalyticsSiteRegistryEntry[] = [
     siteId: "shuttleya",
     displayName: "ShuttleYa",
     canonicalDomain: "shuttleya.com",
-    aliases: ["shuttle-ya"],
+    aliases: ["shuttle-ya", "dcc:site:shuttleya"],
     commercialModel: "owned_inquiry_feeder",
     inActive12Portfolio: false,
-    instrumentationTier: "uninstrumented_unavailable",
-    pageviewCollectionWired: false,
-    residency: "destinations-cc (apps/shuttleya)",
-    redirectAndSourceNotes: "Supplemental sub-app; v2 telemetry not wired (`unavailable`).",
+    instrumentationTier: "v2_end_to_end",
+    pageviewCollectionWired: true,
+    residency: "shuttleya (dedicated repo)",
+    redirectAndSourceNotes: "Browser page loads, reciprocal referral arrivals and actual operator-link clicks via v2 collector. No booking outcomes inferred.",
     externalSourcesStatus: { ga4: "unavailable", gsc: "unavailable", vercelWebAnalytics: "unavailable" },
     outcomeFeedMode: "inquiry_only",
+  },
+  {
+    siteId: "limousineya",
+    displayName: "LimousineYa",
+    canonicalDomain: "limousineya.com",
+    aliases: ["limousine-ya", "dcc:site:limousineya"],
+    commercialModel: "owned_inquiry_feeder",
+    inActive12Portfolio: false,
+    instrumentationTier: "v2_end_to_end",
+    pageviewCollectionWired: true,
+    residency: "limousineya (dedicated repo)",
+    redirectAndSourceNotes: "Browser page loads, reciprocal referral arrivals and actual operator-link clicks via v2 collector. No booking outcomes inferred.",
+    externalSourcesStatus: { ga4: "unavailable", gsc: "unavailable", vercelWebAnalytics: "unavailable" },
+    outcomeFeedMode: "click_level_only",
+  },
+  {
+    siteId: "partybusya",
+    displayName: "PartyBusYa",
+    canonicalDomain: "partybusya.com",
+    aliases: ["party-bus-ya", "dcc:site:partybusya"],
+    commercialModel: "owned_inquiry_feeder",
+    inActive12Portfolio: false,
+    instrumentationTier: "v2_end_to_end",
+    pageviewCollectionWired: true,
+    residency: "partybusya (dedicated repo)",
+    redirectAndSourceNotes: "Browser page loads, reciprocal referral arrivals and actual operator-link clicks via v2 collector. No booking outcomes inferred.",
+    externalSourcesStatus: { ga4: "unavailable", gsc: "unavailable", vercelWebAnalytics: "unavailable" },
+    outcomeFeedMode: "click_level_only",
   },
   {
     siteId: "laketahoebus",

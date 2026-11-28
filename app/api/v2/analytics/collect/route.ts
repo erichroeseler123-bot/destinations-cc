@@ -10,7 +10,7 @@ const OPPORTUNISTIC_WORKER_COOLDOWN_MS = 15_000;
 let lastOpportunisticWorkerTriggeredAt = 0;
 
 const ALLOWED_ORIGIN_RE =
-  /^https?:\/\/([a-z0-9-]+\.)?(destinationcommandcenter\.com|cruisepromenade\.com|lastfrontiershoreexcursions\.com|juneauflightdeck\.com|welcometoneworleanstours\.com|welcometotheswamp\.com|vibearoundtown\.com|gosno\.co|feastlyspread\.com|brinkberry\.com|partyatredrocks\.com|420friendlyairportpickup\.com|welcometothedells\.com|saveonthestrip\.com|frenchquarterorientation\.com|vercel\.app|localhost|127\.0\.0\.1)(:\d+)?$/i;
+  /^https?:\/\/([a-z0-9-]+\.)?(destinationcommandcenter\.com|cruisepromenade\.com|lastfrontiershoreexcursions\.com|juneauflightdeck\.com|welcometoneworleanstours\.com|welcometotheswamp\.com|vibearoundtown\.com|gosno\.co|feastlyspread\.com|brinkberry\.com|partyatredrocks\.com|420friendlyairportpickup\.com|welcometothedells\.com|saveonthestrip\.com|frenchquarterorientation\.com|shuttleya\.com|limousineya\.com|partybusya\.com|vercel\.app|localhost|127\.0\.0\.1)(:\d+)?$/i;
 
 function withCollectorCors(request: NextRequest, response: NextResponse): NextResponse {
   const origin = request.headers.get("origin");

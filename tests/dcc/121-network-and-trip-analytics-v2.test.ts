@@ -93,6 +93,17 @@ describe("121 — DCC Network Traffic & Trip-Lifecycle Analytics v2", () => {
     assert.equal(resolveCanonicalAnalyticsSite("wno-commerce").siteId, "welcometoneworleanstours");
     assert.equal(resolveCanonicalAnalyticsSite("gosno.co").siteId, "gosno");
     assert.equal(resolveCanonicalAnalyticsSite("partyatredrocks").siteId, "partyatredrocks");
+    for (const [domain, siteId] of [
+      ["shuttleya.com", "shuttleya"],
+      ["limousineya.com", "limousineya"],
+      ["partybusya.com", "partybusya"],
+    ] as const) {
+      const resolved = resolveCanonicalAnalyticsSite(domain);
+      assert.equal(resolved.siteId, siteId);
+      assert.equal(resolved.entry?.pageviewCollectionWired, true);
+      assert.equal(resolved.entry?.outcomeFeedMode === "direct_mor_summary", false);
+    }
+
 
     // Excluded properties remain explicitly registered and isolated from active-12 portfolio
     const rc = resolveCanonicalAnalyticsSite("rollcallusa.com");
