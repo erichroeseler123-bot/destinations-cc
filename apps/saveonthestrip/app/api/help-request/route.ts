@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { emitDccEvent } from "../../../lib/dcc";
+import { isObviousHelpRequestSpam } from "../../../lib/helpRequestSpam";
 import {
   escapeHtml,
   forwardSpecialistInquiryToDcc,
@@ -103,10 +104,7 @@ export async function POST(request: NextRequest) {
 
   // Discard bot submissions before sending an email or creating an inbox item.
   // Keep this narrow: unusual names or short notes alone are not proof of spam.
-  const hasSpamContent = /\b(?:buy viagra|cialis|crypto airdrop|seo backlinks|buy instagram followers|telegram pump|slot gacor)\b/i.test(
-    `${name} ${notes}`,
-  );
-  if (website || hasSpamContent) {
+  if (isObviousHelpRequestSpam({ name, notes, website })) {
     if (wantsJson) return NextResponse.json({ ok: true }, { status: 202 });
     redirectUrl.searchParams.set("sent", "1");
     return NextResponse.redirect(redirectUrl, { status: 303 });
