@@ -88,6 +88,9 @@ export interface GoSnoRezdyPayCheckoutFailuresSummary {
   sessionSetupFailedCount: number;
   paymentFailedCount: number;
   unmatchedOrderCount: number;
+  unmatchedOrderEventCount: number | null;
+  unmatchedConfirmedOrderCount: number | null;
+  unmatchedCancelledOrderCount: number | null;
   stuckPaymentCount: number;
   totalCount: number;
   recentEvents: GoSnoRezdyPayFailureRecentEvent[];
@@ -687,6 +690,14 @@ function parseRezdyPayCheckoutFailures28d(
   const sessionSetupFailedCount = safeNumber(obj.sessionSetupFailedCount);
   const paymentFailedCount = safeNumber(obj.paymentFailedCount);
   const unmatchedOrderCount = safeNumber(obj.unmatchedOrderCount);
+  // Legacy payloads contained event rows here; the new contract counts distinct
+  // GoSno orders and preserves event-row history in a separate field.
+  const unmatchedOrderEventCount =
+    obj.unmatchedOrderEventCount == null ? null : safeNumber(obj.unmatchedOrderEventCount);
+  const unmatchedConfirmedOrderCount =
+    obj.unmatchedConfirmedOrderCount == null ? null : safeNumber(obj.unmatchedConfirmedOrderCount);
+  const unmatchedCancelledOrderCount =
+    obj.unmatchedCancelledOrderCount == null ? null : safeNumber(obj.unmatchedCancelledOrderCount);
   const stuckPaymentCount = safeNumber(obj.stuckPaymentCount);
   // Unmatched order/webhook records need reconciliation, but are not failed /pay checkouts.
   // Recompute this for both legacy and current GoSno payloads.
@@ -730,6 +741,9 @@ function parseRezdyPayCheckoutFailures28d(
     sessionSetupFailedCount,
     paymentFailedCount,
     unmatchedOrderCount,
+    unmatchedOrderEventCount,
+    unmatchedConfirmedOrderCount,
+    unmatchedCancelledOrderCount,
     stuckPaymentCount,
     totalCount,
     recentEvents,
@@ -1247,6 +1261,11 @@ export async function buildOwnerControlCenterSnapshot(
 
   const gosnoRezdyPayFailures28d = gosnoOps.rezdyPayCheckoutFailures28d;
   const gosnoRezdyPayFailureCount28d = gosnoRezdyPayFailures28d?.totalCount ?? 0;
+  const orderReconciliationSummary = gosnoRezdyPayFailures28d
+    ? gosnoRezdyPayFailures28d.unmatchedOrderEventCount === null
+      ? `${gosnoRezdyPayFailures28d.unmatchedOrderCount} historical unmatched event rows (legacy count; orders may repeat)`
+      : `${gosnoRezdyPayFailures28d.unmatchedOrderCount} distinct GoSno orders without local bookings (${gosnoRezdyPayFailures28d.unmatchedConfirmedOrderCount ?? 0} confirmed, ${gosnoRezdyPayFailures28d.unmatchedCancelledOrderCount ?? 0} cancelled)`
+    : "Order reconciliation unavailable";
   const gosnoAccountingNote =
     gosnoOps.accountingNote ?? GOSNO_GROSS_BOOKING_ACCOUNTING_NOTE;
 
@@ -1318,7 +1337,7 @@ export async function buildOwnerControlCenterSnapshot(
     },
   ];
 
-  if (gosnoRezdyPayFailures28d && gosnoRezdyPayFailureCount28d > 0) {
+  if (gosnoRezdyPayFailures28d && (gosnoRezdyPayFailureCount28d > 0 || gosnoRezdyPayFailures28d.unmatchedOrderCount > 0)) {
     const latestEvt = gosnoRezdyPayFailures28d.recentEvents[0];
     const latestEvtNote = latestEvt
       ? ` Latest: [${latestEvt.eventType}] ${latestEvt.stageLabel}${latestEvt.bookingReference || latestEvt.orderReference ? ` (${latestEvt.bookingReference || latestEvt.orderReference})` : ""} — ${latestEvt.safeErrorSummary}`
@@ -1326,9 +1345,9 @@ export async function buildOwnerControlCenterSnapshot(
     triageItems.push({
       id: "gosno-rezdypay-checkout-failures",
       priority: "high",
-      title: "GoSno RezdyPay /pay Checkout Failures (28d)",
-      countOrBadge: `${gosnoRezdyPayFailureCount28d} /pay failure(s) · unmatched reconciliation events ${gosnoRezdyPayFailures28d.unmatchedOrderCount}`,
-      detail: `RezdyPay /pay checkout monitor reported ${gosnoRezdyPayFailureCount28d} checkout failure event(s) in 28d (session setup: ${gosnoRezdyPayFailures28d.sessionSetupFailedCount}, payment failed: ${gosnoRezdyPayFailures28d.paymentFailedCount}, stuck payment/lease: ${gosnoRezdyPayFailures28d.stuckPaymentCount}). Separately, ${gosnoRezdyPayFailures28d.unmatchedOrderCount} unmatched order/webhook event records need reconciliation; these are not failed checkouts.${latestEvtNote}`,
+      title: "GoSno checkout history and order reconciliation (28d)",
+      countOrBadge: `${gosnoRezdyPayFailureCount28d} /pay failure event(s) · ${orderReconciliationSummary}`,
+      detail: `RezdyPay /pay checkout monitor reported ${gosnoRezdyPayFailureCount28d} checkout failure event(s) in 28d (session setup: ${gosnoRezdyPayFailures28d.sessionSetupFailedCount}, payment failed: ${gosnoRezdyPayFailures28d.paymentFailedCount}, stuck payment/lease: ${gosnoRezdyPayFailures28d.stuckPaymentCount}). Separately, ${orderReconciliationSummary}; these are not failed checkouts.${latestEvtNote}`,
       actionHref: gosnoOps.opsHref,
       actionLabel: "Inspect GoSno Queue ↗",
       external: true,
@@ -1933,9 +1952,9 @@ export async function buildOwnerControlCenterSnapshot(
           "Marcos's manual order stays separate and is never counted as an automated RezdyPay → Rezdy checkout test.",
         statusSummary:
           gosnoOps.provisioningExceptions > 0 && gosnoRezdyPayFailureCount28d > 0
-            ? `${gosnoOps.provisioningExceptions} Rezdy provisioning exception(s) & ${gosnoRezdyPayFailureCount28d} RezdyPay /pay checkout failure event(s) (setup ${gosnoRezdyPayFailures28d!.sessionSetupFailedCount}, pay ${gosnoRezdyPayFailures28d!.paymentFailedCount}, stuck ${gosnoRezdyPayFailures28d!.stuckPaymentCount}); ${gosnoRezdyPayFailures28d!.unmatchedOrderCount} unmatched reconciliation event records — inspect GoSno queue immediately`
+            ? `${gosnoOps.provisioningExceptions} Rezdy provisioning exception(s) & ${gosnoRezdyPayFailureCount28d} RezdyPay /pay checkout failure event(s) (setup ${gosnoRezdyPayFailures28d!.sessionSetupFailedCount}, pay ${gosnoRezdyPayFailures28d!.paymentFailedCount}, stuck ${gosnoRezdyPayFailures28d!.stuckPaymentCount}); ${orderReconciliationSummary} — inspect GoSno queue immediately`
             : gosnoRezdyPayFailureCount28d > 0
-              ? `${gosnoRezdyPayFailureCount28d} RezdyPay /pay checkout failure event(s) in 28d (session setup ${gosnoRezdyPayFailures28d!.sessionSetupFailedCount}, payment ${gosnoRezdyPayFailures28d!.paymentFailedCount}, stuck payment ${gosnoRezdyPayFailures28d!.stuckPaymentCount}); ${gosnoRezdyPayFailures28d!.unmatchedOrderCount} unmatched reconciliation event records — inspect GoSno RezdyPay /pay checkout → Rezdy order/webhook & reconciliation queue`
+              ? `${gosnoRezdyPayFailureCount28d} RezdyPay /pay checkout failure event(s) in 28d (session setup ${gosnoRezdyPayFailures28d!.sessionSetupFailedCount}, payment ${gosnoRezdyPayFailures28d!.paymentFailedCount}, stuck payment ${gosnoRezdyPayFailures28d!.stuckPaymentCount}); ${orderReconciliationSummary} — inspect GoSno RezdyPay /pay checkout → Rezdy order/webhook & reconciliation queue`
               : gosnoOps.provisioningExceptions > 0
                 ? `${gosnoOps.provisioningExceptions} Rezdy provisioning exception(s) on RezdyPay /pay checkout → Rezdy order/webhook & reconciliation flow — inspect GoSno queue immediately`
                 : rezdyCronSchedulesEnabled === true
