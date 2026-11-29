@@ -128,7 +128,10 @@ test("fetchDirectMorOwnerSummary & buildOwnerControlCenterSnapshot parse rezdyPa
       rezdyPayCheckoutFailures28d: {
         sessionSetupFailedCount: 1,
         paymentFailedCount: 2,
-        unmatchedOrderCount: 150,
+        unmatchedOrderCount: 4,
+        unmatchedOrderEventCount: 150,
+        unmatchedConfirmedOrderCount: 1,
+        unmatchedCancelledOrderCount: 3,
         stuckPaymentCount: 1,
         totalCount: 4,
         recentEvents: [
@@ -223,7 +226,8 @@ test("fetchDirectMorOwnerSummary & buildOwnerControlCenterSnapshot parse rezdyPa
   assert.ok(directGosno.rezdyPayCheckoutFailures28d);
   assert.equal(directGosno.rezdyPayCheckoutFailures28d.sessionSetupFailedCount, 1);
   assert.equal(directGosno.rezdyPayCheckoutFailures28d.paymentFailedCount, 2);
-  assert.equal(directGosno.rezdyPayCheckoutFailures28d.unmatchedOrderCount, 150);
+  assert.equal(directGosno.rezdyPayCheckoutFailures28d.unmatchedOrderCount, 4);
+  assert.equal(directGosno.rezdyPayCheckoutFailures28d.unmatchedOrderEventCount, 150);
   assert.equal(directGosno.rezdyPayCheckoutFailures28d.stuckPaymentCount, 1);
   assert.equal(directGosno.rezdyPayCheckoutFailures28d.totalCount, 4);
   assert.equal(directGosno.rezdyPayCheckoutFailures28d.recentEvents.length, 4);
@@ -270,7 +274,7 @@ test("fetchDirectMorOwnerSummary & buildOwnerControlCenterSnapshot parse rezdyPa
   assert.match(q2Loop.statusSummary, /4 RezdyPay \/pay checkout failure event\(s\) in 28d/);
   assert.match(q2Loop.statusSummary, /session setup 1/);
   assert.match(q2Loop.statusSummary, /payment 2/);
-  assert.match(q2Loop.statusSummary, /150 unmatched reconciliation event records/);
+  assert.match(q2Loop.statusSummary, /4 distinct GoSno orders without local bookings \(1 confirmed, 3 cancelled\)/);
   assert.match(q2Loop.statusSummary, /stuck payment 1/);
   assert.equal(q2Loop.rezdyPayCheckoutFailures28d?.totalCount, 4);
   assert.equal(q2Loop.accountingNote, upstreamAccountingNote);
