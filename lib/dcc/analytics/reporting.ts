@@ -97,6 +97,8 @@ export interface TopDimensionRow {
 export interface TripLifecycleFunnelReport {
   totalDistinctTripUnitsInWindow: number;
   draftToPersistedLinkedCount: number;
+  automaticLocalPlannerStarts: number;
+  cpSaveActions: { attempted: number; succeeded: number; failed: number };
   milestones: {
     stage1_planningEntrySelected: number;
     stage2_draftStarted: number;
@@ -957,6 +959,65 @@ export async function buildNetworkAndTripAnalyticsReport(options?: {
       );
       const linkedCountRow = linkedCountRes.rows[0];
 
+      // Historical trip_state rows include automatic template hydration as a draft.
+      // Read event provenance so old snapshots and new records use the same definition.
+      const realDraftParams: unknown[] = [environment, upperBoundIso];
+      let realDraftWhere =
+        "e.environment = $1 AND e.occurred_at <= $2::timestamptz AND e.event_type = 'trip_draft_started' " +
+        "AND e.traffic_class = 'observed_browser' AND e.is_template_or_hydration = FALSE";
+      if (siteFilter !== "all") {
+        realDraftParams.push(siteFilter);
+        realDraftWhere += ` AND e.site_id = $${realDraftParams.length}`;
+      }
+      if (familyFilter !== "all") {
+        realDraftParams.push(familyFilter);
+        realDraftWhere += ` AND e.content_family = $${realDraftParams.length}`;
+      }
+      const realDraftRes = await exec.query<{
+        draft_key_hash: string | null;
+        analytics_trip_key: string | null;
+      }>(
+        `SELECT DISTINCT e.draft_key_hash, e.analytics_trip_key
+         FROM dcc_analytics_events e WHERE ${realDraftWhere}`,
+        realDraftParams,
+      );
+      const realDraftKeys = new Set(
+        realDraftRes.rows.map((r) => r.draft_key_hash).filter((v): v is string => Boolean(v)),
+      );
+      const realTripKeys = new Set(
+        realDraftRes.rows.map((r) => r.analytics_trip_key).filter((v): v is string => Boolean(v)),
+      );
+
+      const actionParams: unknown[] = [environment, lowerBoundIso, upperBoundIso];
+      let actionWhere =
+        "e.environment = $1 AND e.occurred_at >= $2::timestamptz AND e.occurred_at <= $3::timestamptz " +
+        "AND e.traffic_class = 'observed_browser'";
+      if (siteFilter !== "all") {
+        actionParams.push(siteFilter);
+        actionWhere += ` AND e.site_id = $${actionParams.length}`;
+      }
+      if (familyFilter !== "all") {
+        actionParams.push(familyFilter);
+        actionWhere += ` AND e.content_family = $${actionParams.length}`;
+      }
+      const actionRes = await exec.query<{
+        automatic_starts: string | number | null;
+        saves_attempted: string | number | null;
+        saves_succeeded: string | number | null;
+        saves_failed: string | number | null;
+      }>(
+        `SELECT COUNT(DISTINCT CASE WHEN e.event_type = 'trip_draft_started'
+                   AND e.is_template_or_hydration = TRUE
+                   THEN COALESCE(e.draft_key_hash, e.logical_event_id) END) AS automatic_starts,
+                COUNT(*) FILTER (WHERE e.site_id = 'cruisepromenade' AND e.event_type = 'trip_save_attempted') AS saves_attempted,
+                COUNT(*) FILTER (WHERE e.site_id = 'cruisepromenade' AND e.event_type = 'trip_save_succeeded') AS saves_succeeded,
+                COUNT(*) FILTER (WHERE e.site_id = 'cruisepromenade' AND e.event_type = 'trip_save_failed') AS saves_failed
+         FROM dcc_analytics_events e WHERE ${actionWhere}
+           AND e.event_type IN ('trip_draft_started', 'trip_save_attempted', 'trip_save_succeeded', 'trip_save_failed')`,
+        actionParams,
+      );
+      const actionRow = actionRes.rows[0];
+
       const upperBoundMs = Date.parse(upperBoundIso);
       const d1CutoffMs = upperBoundMs - 24 * 3600_000;
       const d7CutoffMs = upperBoundMs - 7 * 24 * 3600_000;
@@ -1004,7 +1065,10 @@ export async function buildNetworkAndTripAnalyticsReport(options?: {
 
       for (const tr of tripRows) {
         if (tr.entry_selected_at) s1Entry += 1;
-        if (tr.draft_started_at || tr.persisted_at) s2Draft += 1;
+        if (tr.persisted_at ||
+          (tr.draft_started_at &&
+            (realDraftKeys.has(String(tr.draft_key_hash || "")) ||
+              realTripKeys.has(String(tr.analytics_trip_key || ""))))) s2Draft += 1;
         if (tr.persisted_at) {
           s3Persisted += 1;
           const pMs = Date.parse(String(tr.persisted_at));
@@ -1199,6 +1263,12 @@ export async function buildNetworkAndTripAnalyticsReport(options?: {
         tripLifecycle: {
           totalDistinctTripUnitsInWindow: tripRows.length,
           draftToPersistedLinkedCount: Number(linkedCountRow?.cnt || 0),
+          automaticLocalPlannerStarts: Number(actionRow?.automatic_starts || 0),
+          cpSaveActions: {
+            attempted: Number(actionRow?.saves_attempted || 0),
+            succeeded: Number(actionRow?.saves_succeeded || 0),
+            failed: Number(actionRow?.saves_failed || 0),
+          },
           milestones: {
             stage1_planningEntrySelected: s1Entry,
             stage2_draftStarted: s2Draft,
