@@ -519,21 +519,21 @@ export default function AnalyticsDashboardClient({
               </div>
             </div>
             <div className="rounded-xl border border-white/10 bg-black/40 p-4">
-              <div className="text-xs text-zinc-400">Cross-Site Handoffs</div>
+              <div className="text-xs text-zinc-400">Cross-Site Arrivals</div>
               <div className="mt-1 text-2xl font-black text-cyan-200">
                 {renderMetricOrUnavailable(ts?.crossSiteHandoffArrivals)}
               </div>
               <div className="mt-1 text-xs text-zinc-500">
-                Verified `dcc_ctx_`: {renderMetricOrUnavailable(ts?.verifiedDccCtxArrivals)} ·
-                Clicks: {renderMetricOrUnavailable(ts?.crossSiteHandoffClicks)}
+                Verified `dcc_ctx_` arrivals: {renderMetricOrUnavailable(ts?.verifiedDccCtxArrivals)} ·
+                outbound click events: {renderMetricOrUnavailable(ts?.crossSiteHandoffClicks)} (separate counts; not 1:1)
               </div>
             </div>
             <div className="rounded-xl border border-white/10 bg-black/40 p-4">
-              <div className="text-xs text-zinc-400">Seller Handoffs (Clicks Only)</div>
+              <div className="text-xs text-zinc-400">Seller Handoff Events</div>
               <div className="mt-1 text-2xl font-black text-amber-200">
                 {renderMetricOrUnavailable(ts?.sellerHandoffsTotal)}
               </div>
-              <div className="mt-1 text-xs text-amber-300/80">Not bookings or revenue</div>
+              <div className="mt-1 text-xs text-amber-300/80">Observed-browser + click-only seller events · not bookings or revenue</div>
             </div>
           </div>
 
@@ -571,9 +571,12 @@ export default function AnalyticsDashboardClient({
               <div className="font-bold text-zinc-200">
                 Traffic Classification Separation (Mutually Exclusive Event Counts)
               </div>
+              <p className="mt-1 text-zinc-500">
+                Counts classify all recorded events by traffic class. Observed-browser includes all event types; use Logical Pageviews above for pageview totals.
+              </p>
               <div className="mt-2 flex flex-wrap gap-4 text-zinc-300">
                 <span>
-                  Pageview beacon events: <strong className="text-emerald-300">{hyg.observedBrowserEvents}</strong>
+                  Observed-browser events: <strong className="text-emerald-300">{hyg.observedBrowserEvents}</strong>
                 </span>
                 <span>
                   Known Bots Excluded: <strong className="text-rose-300">{hyg.knownBotEvents}</strong>
@@ -592,8 +595,9 @@ export default function AnalyticsDashboardClient({
                   Internal Operator: <strong>{hyg.internalOperatorEvents}</strong>
                 </span>
                 <span>
-                  Unidentified Outbound Requests:{" "}
+                  Unclassified non-pageview events:{" "}
                   <strong className="text-zinc-400">{hyg.unclassifiedClickOnlyRequests}</strong>
+                  <span className="text-zinc-500">(often click-only; broader than seller handoffs)</span>
                 </span>
               </div>
               {report.syntheticVerificationSummary &&
@@ -768,14 +772,14 @@ export default function AnalyticsDashboardClient({
                 </div>
                 {(siteFilter === "all" || siteFilter === "cruisepromenade") && (
                   <div className="mt-2">
-                    CP save actions:{" "}
+                    CP client Save/Publish events:{" "}
                     <strong className="text-white">{(tl.cpSaveActions?.attempted ?? 0).toLocaleString()}</strong> attempted
                     {" · "}
                     <strong className="text-white">{(tl.cpSaveActions?.succeeded ?? 0).toLocaleString()}</strong> succeeded
                     {" · "}
                     <strong className="text-white">{(tl.cpSaveActions?.failed ?? 0).toLocaleString()}</strong> failed
                     <p className="mt-1 text-xs text-zinc-400">
-                      Browser events from validated Save and Publish actions after instrumentation. A missing event cannot prove an action did not happen; server saves remain counted separately above.
+                      These are client telemetry events, not server-side saves. Persisted trips above come from server trip state; zero client events means no validated Save/Publish event was recorded in this window and does not negate a persisted trip.
                     </p>
                   </div>
                 )}
