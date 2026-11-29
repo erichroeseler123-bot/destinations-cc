@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 export const ANALYTICS_SCHEMA_VERSION = "dcc.analytics.event.v2" as const;
-export const METRIC_DICTIONARY_VERSION = "dcc.metrics.v2.0.0" as const;
+export const METRIC_DICTIONARY_VERSION = "dcc.metrics.v2.0.1" as const;
 
 export type AnalyticsEnvironment = "production" | "preview" | "development" | "test";
 
@@ -84,6 +84,9 @@ export const TRAFFIC_EVENT_TYPES = [
 export const TRIP_LIFECYCLE_EVENT_TYPES = [
   "planning_entry_selected",
   "trip_draft_started",
+  "trip_save_attempted",
+  "trip_save_succeeded",
+  "trip_save_failed",
   "trip_persisted",
   "trip_customized",
   "confirmation_staged",

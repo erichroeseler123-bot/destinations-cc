@@ -1158,7 +1158,9 @@ async function projectEventIntoTripState(
       entrySelectedAt = minIso(entrySelectedAt, rec.occurredAt);
       break;
     case "trip_draft_started":
-      draftStartedAt = minIso(draftStartedAt, rec.occurredAt);
+      if (!rec.isTemplateOrHydration) {
+        draftStartedAt = minIso(draftStartedAt, rec.occurredAt);
+      }
       break;
     case "trip_persisted":
       persistedAt = minIso(persistedAt, rec.occurredAt);

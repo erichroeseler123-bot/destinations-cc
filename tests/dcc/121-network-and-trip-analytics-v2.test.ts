@@ -361,11 +361,35 @@ describe("121 — DCC Network Traffic & Trip-Lifecycle Analytics v2", () => {
             draftKey: "drk_alaska_trip_01",
             isNoOpSave: true,
           },
+          ...(["trip_save_attempted", "trip_save_failed", "trip_save_attempted", "trip_save_succeeded"] as const).map((eventType, index) => ({
+            logicalEventId: `evt_cp_save_action_${index}`,
+            eventType,
+            occurredAt: isoPlusMin(14),
+            site: "cruisepromenade",
+            environment: "production",
+            browserSeed: "bseed_cp_org_01",
+            sessionId: "sess_cp_org_01",
+            path: "/planner",
+            draftKey: "drk_alaska_trip_01",
+            props: { flow: "private_save" },
+          })),
         ],
       }),
       headers: prodBrowserHeaders("cruisepromenade.com"),
     });
-    assert.equal(cpClientCollect.queuedCount, 6);
+    assert.equal(cpClientCollect.queuedCount, 10);
+    await runAnalyticsWorker({ nowMs: baseTimeMs + 14 * 60_000 });
+    const localOnlyReport = await buildNetworkAndTripAnalyticsReport({
+      environment: "production",
+      windowPreset: "28d",
+      endIso: isoPlusMin(14),
+      bypassCache: true,
+    });
+    assert.equal(localOnlyReport.tripLifecycle?.milestones.stage2_draftStarted, 0);
+    assert.equal(localOnlyReport.tripLifecycle?.automaticLocalPlannerStarts, 1);
+    assert.deepEqual(localOnlyReport.tripLifecycle?.cpSaveActions, {
+      attempted: 2, succeeded: 1, failed: 1,
+    });
 
     // Server-side CP persistence linking draftKey -> tripIdentifier (shareCode), invitation shared, before customization
     const cpServerHeaders = prodBrowserHeaders("cruisepromenade.com", {

@@ -704,7 +704,7 @@ export default function AnalyticsDashboardClient({
                   {
                     label: "2. Draft Started",
                     val: tl.milestones.stage2_draftStarted,
-                    sub: "Unified with persisted",
+                    sub: "Real draft action or server save",
                   },
                   {
                     label: "3. Persisted Trip",
@@ -758,6 +758,27 @@ export default function AnalyticsDashboardClient({
                     <div className="mt-1 text-[11px] text-zinc-400">{stage.sub}</div>
                   </div>
                 ))}
+              </div>
+
+              <div className="rounded-xl border border-white/10 bg-black/30 p-4 text-sm text-zinc-300">
+                <div>
+                  Automatic local planner starts:{" "}
+                  <strong className="text-white">{(tl.automaticLocalPlannerStarts ?? 0).toLocaleString()}</strong>
+                  {" "}— excluded from Draft Started. These can happen when a planner page opens.
+                </div>
+                {(siteFilter === "all" || siteFilter === "cruisepromenade") && (
+                  <div className="mt-2">
+                    CP save actions:{" "}
+                    <strong className="text-white">{(tl.cpSaveActions?.attempted ?? 0).toLocaleString()}</strong> attempted
+                    {" · "}
+                    <strong className="text-white">{(tl.cpSaveActions?.succeeded ?? 0).toLocaleString()}</strong> succeeded
+                    {" · "}
+                    <strong className="text-white">{(tl.cpSaveActions?.failed ?? 0).toLocaleString()}</strong> failed
+                    <p className="mt-1 text-xs text-zinc-400">
+                      Browser events from validated Save and Publish actions after instrumentation. A missing event cannot prove an action did not happen; server saves remain counted separately above.
+                    </p>
+                  </div>
+                )}
               </div>
 
               {/* Confirmation 4-Dimension Provenance + Aged Retention */}
