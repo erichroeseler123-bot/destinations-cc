@@ -312,8 +312,13 @@ export default async function OwnerControlCenterPage() {
                       <code>{q3.gosnoRezdyPayFailures28d.totalCount}</code> checkout failure events (setup{" "}
                       <code>{q3.gosnoRezdyPayFailures28d.sessionSetupFailedCount}</code> · payment{" "}
                       <code>{q3.gosnoRezdyPayFailures28d.paymentFailedCount}</code> · stuck{" "}
-                      <code>{q3.gosnoRezdyPayFailures28d.stuckPaymentCount}</code>) · unmatched reconciliation events{" "}
+                      <code>{q3.gosnoRezdyPayFailures28d.stuckPaymentCount}</code>) · {q3.gosnoRezdyPayFailures28d.unmatchedOrderEventCount === null
+                        ? "historical unmatched event rows (may repeat)"
+                        : "distinct GoSno orders without local bookings"}{" "}
                       <code>{q3.gosnoRezdyPayFailures28d.unmatchedOrderCount}</code>
+                      {q3.gosnoRezdyPayFailures28d.unmatchedOrderEventCount !== null && (
+                        <> ({q3.gosnoRezdyPayFailures28d.unmatchedConfirmedOrderCount ?? 0} confirmed, {q3.gosnoRezdyPayFailures28d.unmatchedCancelledOrderCount ?? 0} cancelled)</>
+                      )}
                     </>
                   ) : (
                     <code>awaiting owner-summary payload ({triageQueue.gosnoOps.status})</code>
