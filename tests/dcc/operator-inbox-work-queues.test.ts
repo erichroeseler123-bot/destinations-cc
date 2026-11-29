@@ -117,6 +117,23 @@ test("a customer's stated booking blocker comes first even when their staff aler
   assert.equal(replies.kpis.intentionallySkippedCount, 1);
 });
 
+test("promotional credit phishing remains in the audit but does not take the customer reply slot", async () => {
+  const rows = [
+    inquiry("credit-spam", {
+      name: "Your balance has been credited with $3,000. SIGN IN - https://search.app/gPQiX?hs=abc",
+      message: "Claim your balance.",
+      notificationStatus: "sent",
+    }),
+    inquiry("real-family", { message: "We need a tour for two adults." }),
+  ];
+  const replies = await inbox("customer_replies", rows);
+  assert.deepEqual(replies.items.map((item) => item.sourceId), ["real-family"]);
+  assert.equal(replies.kpis.customerRepliesNeededCount, 1);
+  const audit = await inbox("all", rows);
+  assert.equal(audit.totalMatchingCount, 2);
+  assert.ok(audit.items.some((item) => item.sourceId === "credit-spam"));
+});
+
 test("today's mail configuration cannot establish a past submission's delivery result", () => {
   for (const resendConfigured of [true, false]) {
     const status = (metadata: Record<string, unknown>) =>
