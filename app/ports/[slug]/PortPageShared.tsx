@@ -52,6 +52,7 @@ import {
   buildSafePlannerSearchParamsFromCpContext,
   buildStablePortStopId,
   resolveCruisePromenadeSailingContextAsync,
+  type CruisePromenadeSailingContextResolution,
 } from "@/lib/dcc/sharedTripRecheck";
 
 const BASE_URL = "https://destinationcommandcenter.com";
@@ -65,6 +66,31 @@ function readFirstSearchParam(
   const value = query[key];
   const raw = Array.isArray(value) ? value[0] : value;
   return typeof raw === "string" && raw.trim().length > 0 ? raw.trim() : undefined;
+}
+
+export function buildSafeBannerSearchParams(
+  resolution: CruisePromenadeSailingContextResolution,
+  query: PortPageSearchParams,
+): PortPageSearchParams {
+  if (resolution.status === "none") {
+    return query;
+  }
+  const safe: Record<string, string> = { source: "cruisepromenade" };
+  for (const key of [
+    "port",
+    "stage",
+    "shareCode",
+    "share_code",
+    "journey_id",
+    "journeyId",
+    "return_origin",
+    "qa_test",
+    "is_test",
+  ]) {
+    const val = readFirstSearchParam(query, key);
+    if (val) safe[key] = val;
+  }
+  return safe;
 }
 
 export function toScheduledCruisePortCallsOverride(
@@ -577,7 +603,7 @@ export async function renderPortPage(
         <div className="mx-auto max-w-6xl px-6 pt-4">
           <ContextualCruiseReturnBanner
             defaultPortSlug={port.slug}
-            initialSearchParams={query}
+            initialSearchParams={buildSafeBannerSearchParams(cpContext, query)}
             serverResolution={cpContext}
           />
         </div>

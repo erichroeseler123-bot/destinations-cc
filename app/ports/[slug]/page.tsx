@@ -9,6 +9,7 @@ import { getPortBySlug, getPortSlugs } from "@/lib/dcc/ports";
 import { getCruisePortReference, getCruisePortViatorSearch } from "@/lib/dcc/cruisePortDirectory";
 import {
   buildPortPageMetadata,
+  buildSafeBannerSearchParams,
   renderPortPage,
   toScheduledCruisePortCallsOverride,
   type PortPageSearchParams,
@@ -208,7 +209,7 @@ export default async function PortPage({
       <Suspense fallback={null}>
         <ContextualCruiseReturnBanner
           defaultPortSlug={reference.slug}
-          initialSearchParams={query}
+          initialSearchParams={buildSafeBannerSearchParams(cpContext, query)}
           serverResolution={cpContext}
         />
       </Suspense>

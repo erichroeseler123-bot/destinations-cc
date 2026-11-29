@@ -453,12 +453,15 @@ export default function ContextualCruiseReturnBanner({
   serverResolution?: CruisePromenadeSailingContextResolution | null;
 }) {
   const [banner, setBanner] = useState<ContextualCruiseReturnBannerModel | null>(() => {
-    if (serverResolution && serverResolution.status !== "none" && initialSearchParams) {
-      return resolveContextualCruiseReturnBanner(initialSearchParams, {
-        fallbackPortSlug: defaultPortSlug,
-        currentPathname: defaultPortSlug ? `/ports/${defaultPortSlug}` : undefined,
-        preResolvedCpContext: serverResolution,
-      });
+    if (serverResolution && serverResolution.status !== "none") {
+      return resolveContextualCruiseReturnBanner(
+        initialSearchParams ?? { source: "cruisepromenade" },
+        {
+          fallbackPortSlug: defaultPortSlug,
+          currentPathname: defaultPortSlug ? `/ports/${defaultPortSlug}` : undefined,
+          preResolvedCpContext: serverResolution,
+        },
+      );
     }
     return initialSearchParams
       ? resolveContextualCruiseReturnBanner(initialSearchParams, {
