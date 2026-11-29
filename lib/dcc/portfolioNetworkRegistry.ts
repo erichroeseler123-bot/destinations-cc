@@ -1808,6 +1808,7 @@ export type DccSupplementalSiteId =
   | "welcometothedells"
   | "saveonthestrip"
   | "frenchquarterorientation"
+  | "shuttleya"
   | "partybusya"
   | "limousineya";
 
@@ -2179,6 +2180,88 @@ export const DCC_SUPPLEMENTAL_SITE_MANIFESTS: readonly DccSupplementalSiteManife
       supports_private_trip_context: true,
       supports_public_shared_plans: false,
       cookie_name: "ly_trip_ctx",
+      cookie_flags: "Secure; HttpOnly; SameSite=Lax",
+      strips_token_from_url: true,
+      url_pii_forbidden: true,
+      forbidden_url_fields: FORBIDDEN_URL_PII_FIELDS,
+    },
+    privacy_and_security: {
+      exposes_secrets: false,
+      exposes_customer_information: false,
+      exposes_private_evidence: false,
+      exposes_commission_terms: false,
+    },
+  },
+  {
+    schema: DCC_SITE_MANIFEST_SCHEMA,
+    version: DCC_SITE_MANIFEST_VERSION,
+    site_id: "shuttleya",
+    site_name: "ShuttleYa",
+    canonical_domains: ["shuttleya.com", "www.shuttleya.com"],
+    aliases: ["shuttle-ya", "dcc:site:shuttleya"],
+    consumer_role:
+      "Source-checked point-to-point airport, cruise-port, ski-mountain, and event transfer comparison surface consuming DCC canonical transport records and routing travelers directly to verified operators.",
+    dcc_universe_ids: ["point-to-point-shuttle-corridors"],
+    accepted_context_fields: [
+      "corridor",
+      "route",
+      "origin",
+      "destination",
+      "airport",
+      "port",
+      "venue_slug",
+      "party_size",
+      "ride_mode",
+      "target_path",
+      "dcc_corridor_id",
+      "dcc_place_id",
+    ],
+    emitted_context_fields: ["target", "corridor", "airport", "port", "state", "handoff_id"],
+    booking_authority: {
+      primary: "fareharbor",
+      supported_authorities: ["fareharbor", "direct_provider", "inquiry_only"],
+      takes_direct_payment: false,
+      autonomous_booking_enabled: false,
+      decision_authorization_mode: "shadow_only_no_side_effects",
+      universal_multi_provider_checkout: false,
+      finality_statement:
+        "ShuttleYa compares verified per-seat shuttles and private transfers side by side without ranking by commission and routes checkout or quotes directly to the operating carrier.",
+    },
+    natural_relationships: {
+      inbound: [
+        {
+          site_id: "destinationcommandcenter",
+          canonical_domain: "destinationcommandcenter.com",
+          journey_id: "dcc-to-shuttleya",
+          relationship_type: "corridor_transfer_comparison_handoff",
+          context_exchange: "opaque_dcc_ctx",
+        },
+      ],
+      outbound: [
+        {
+          site_id: "destinationcommandcenter",
+          canonical_domain: "destinationcommandcenter.com",
+          journey_id: "shuttleya-to-dcc",
+          relationship_type: "port_airport_and_corridor_context_handoff",
+          context_exchange: "opaque_dcc_ctx",
+        },
+      ],
+    },
+    commercial_channels: [
+      {
+        channel_id: "shuttleya-fhdn-and-direct-operator-handoffs",
+        provider: "fareharbor",
+        attribution_parameter: "asn,asn-ref,ref",
+        outcome_reporting: "click_level_only",
+        notes:
+          "Verbatim FareHarbor Marketplace operator referral links alongside non-commission direct operator booking/quote links (e.g. Epic Mountain Express, ACT Big Bus, Seattle Express).",
+      },
+    ],
+    context_support: {
+      mode: "private_trip_context",
+      supports_private_trip_context: true,
+      supports_public_shared_plans: false,
+      cookie_name: "sy_trip_ctx",
       cookie_flags: "Secure; HttpOnly; SameSite=Lax",
       strips_token_from_url: true,
       url_pii_forbidden: true,

@@ -14,6 +14,7 @@ export type NetworkSatelliteId =
   | "partyatredrocks"
   | "shuttleya"
   | "limousineya"
+  | "partybusya"
   | "welcometoneworleanstours"
   | "cruisepromenade"
   | "vibearoundtown"
@@ -87,6 +88,20 @@ export const NETWORK_SATELLITES: Record<NetworkSatelliteId, NetworkSatellite> = 
       "Executive vs. lounge Sprinter cabin, seated + suitcase fit, hourly vs. point-to-point terms, waiting rules, and verified operator path.",
     fulfillment:
       "Verified chauffeured operator referral and direct quote/booking paths (not a carrier; live driver check-ins stay separate from the frozen catalog).",
+    revenueMode: "operator_handoff",
+  },
+  partybusya: {
+    id: "partybusya",
+    name: "PartyBusYa",
+    origin: "https://partybusya.com",
+    path: "/",
+    corridor: "group-party-bus-charters",
+    travelerProblem:
+      "Groups of 14–46 guests need verified party buses, party coaches, or open-air group buses with realistic comfortable seating, luggage/cooler rules, service areas, and minimum-hour terms.",
+    decisionCompressed:
+      "Party bus vs. forward-coach vs. open-air mode, comfortable vs. rated max capacity, BYOB/cooler policy, minimum hours, and verified operator checkout.",
+    fulfillment:
+      "Verified group charter operator FareHarbor and direct quote/booking handoffs (operators control live rates, calendar slots, and day-of dispatch).",
     revenueMode: "operator_handoff",
   },
   welcometoneworleanstours: {

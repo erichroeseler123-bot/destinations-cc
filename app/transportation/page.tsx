@@ -136,6 +136,38 @@ export default function TransportationPage() {
 
         <RideOptionsCard venueSlug="red-rocks-amphitheatre" sourcePage="/transportation" />
 
+        <section className="rounded-3xl border border-emerald-400/25 bg-emerald-500/[0.06] p-6">
+          <div className="flex flex-wrap items-end justify-between gap-4">
+            <div>
+              <p className="text-xs uppercase tracking-[0.22em] text-emerald-300">
+                Point-to-point airport, cruise-port, ski &amp; event transfers
+              </p>
+              <h2 className="mt-2 text-2xl font-bold text-white">
+                Shared per-seat shuttles vs. private vehicle transfers on ShuttleYa
+              </h2>
+            </div>
+            <div className="flex flex-wrap gap-3">
+              <a
+                href="/go/dcc-to-shuttleya?target_path=%2Froutes&source_page=%2Ftransportation"
+                data-dcc-next-step="shuttleya"
+                className="rounded-xl bg-emerald-400 px-4 py-3 text-sm font-black text-zinc-950 hover:bg-emerald-300"
+              >
+                Compare Verified Corridors on ShuttleYa →
+              </a>
+              <a
+                href="/go/dcc-to-shuttleya?corridor=denver-airport-to-breckenridge&dcc_corridor_id=dcc%3Acorridor%3Adenver-airport-to-breckenridge&source_page=%2Ftransportation"
+                data-dcc-next-step="shuttleya-colorado"
+                className="rounded-xl border border-emerald-300/40 bg-black/30 px-4 py-3 text-sm font-bold text-emerald-100 hover:bg-white/10"
+              >
+                DEN ↔ Breckenridge / Vail Corridors →
+              </a>
+            </div>
+          </div>
+          <p className="mt-3 max-w-4xl text-sm leading-7 text-zinc-300">
+            Compare scheduled per-seat shuttles against private SUVs, vans, and motorcoaches across verified Alaska cruise ports (Whittier, Seward), South Florida (MIA/FLL ↔ PortMiami), Seattle, Galveston, and Colorado I-70 ski corridors—sorted by verified fit rather than referral commission.
+          </p>
+        </section>
+
         <section className="rounded-3xl border border-cyan-400/25 bg-cyan-500/[0.06] p-6">
           <div className="flex flex-wrap items-end justify-between gap-4">
             <div>

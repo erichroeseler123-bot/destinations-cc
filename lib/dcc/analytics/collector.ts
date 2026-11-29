@@ -401,7 +401,7 @@ export async function collectAnalyticsRawPayload(params: {
     const cookieSeedMatch = cookieHeader.match(/(?:^|;\s*)_dcc_aid=([A-Za-z0-9_-]{8,96})/);
     const cookieBrowserSeed = cookieSeedMatch?.[1] || null;
     const hasRedeemedCtxCookie =
-      /(?:^|;\s*)(?:dcc_trip_ctx|cp_trip_ctx|lfse_trip_ctx|jfd_checkout_session|wtno_trip_ctx|wts_trip_ctx|vat_trip_ctx|gosno_trip_ctx|parr_trip_ctx|feastly_trip_ctx|brinkberry_trip_ctx|ap420_trip_ctx)=[^;]+/.test(
+      /(?:^|;\s*)(?:dcc_trip_ctx|cp_trip_ctx|lfse_trip_ctx|jfd_checkout_session|wtno_trip_ctx|wts_trip_ctx|vat_trip_ctx|gosno_trip_ctx|parr_trip_ctx|feastly_trip_ctx|brinkberry_trip_ctx|ap420_trip_ctx|sy_trip_ctx|ly_trip_ctx|pby_trip_ctx)=[^;]+/.test(
         cookieHeader,
       );
 

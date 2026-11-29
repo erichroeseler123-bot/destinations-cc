@@ -1,0 +1,9 @@
+{
+  "schema_version": "transport-catalog-revocations.v1",
+  "schema_status": "v1",
+  "overlay_id": "rev_dcc_canonical_20261129T000000Z",
+  "issued_at": "2026-11-28T14:00:00Z",
+  "ttl_seconds": 60,
+  "stale_after": "2027-12-31T23:59:59Z",
+  "revocations": []
+}

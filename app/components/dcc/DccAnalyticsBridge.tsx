@@ -78,7 +78,12 @@ export default function DccAnalyticsBridge() {
       const qs = new URLSearchParams(window.location.search);
       const handoffId = qs.get("dcc_handoff_id") || qs.get("handoff_id") || undefined;
       const hasCtx = Boolean(qs.get("dcc_ctx") || qs.get("ctx"));
-      const yaSource = (qs.get("utm_source") || qs.get("src") || "").toLowerCase();
+      const yaSource = (
+        qs.get("handoff_from") ||
+        qs.get("utm_source") ||
+        qs.get("src") ||
+        ""
+      ).toLowerCase();
       const fromYa = yaSource === "shuttleya" || yaSource === "limousineya" || yaSource === "partybusya";
       if (handoffId || hasCtx || fromYa) {
         enqueueClientAnalyticsEvent({
@@ -88,6 +93,7 @@ export default function DccAnalyticsBridge() {
           handoffId,
           contextTokenPresent: hasCtx,
           contentFamily,
+          props: fromYa ? { sourceSite: yaSource } : undefined,
         });
       }
     }
@@ -109,18 +115,34 @@ export default function DccAnalyticsBridge() {
 
       const hostLower = parsed.hostname.toLowerCase();
       if (hostLower === window.location.hostname.toLowerCase()) {
-        const internalYaTarget = parsed.pathname === "/go/dcc-to-limousineya"
-          ? "limousineya"
-          : parsed.pathname === "/go/dcc-to-partybusya"
-            ? "partybusya"
-            : null;
+        const internalYaTarget =
+          parsed.pathname === "/go/dcc-to-shuttleya"
+            ? "shuttleya"
+            : parsed.pathname === "/go/dcc-to-limousineya"
+              ? "limousineya"
+              : parsed.pathname === "/go/dcc-to-partybusya"
+                ? "partybusya"
+                : null;
         if (internalYaTarget) {
+          const corridorId =
+            parsed.searchParams.get("dcc_corridor_id") ||
+            parsed.searchParams.get("corridor") ||
+            undefined;
+          const placeId =
+            parsed.searchParams.get("dcc_place_id") ||
+            parsed.searchParams.get("airport") ||
+            parsed.searchParams.get("port") ||
+            undefined;
           enqueueClientAnalyticsEvent({
             eventType: "cross_site_handoff_clicked",
             site: resolveRootHostSiteId(),
             path: window.location.pathname,
             targetSite: internalYaTarget,
             contentFamily: inferDccContentFamily(window.location.pathname),
+            props: {
+              ...(corridorId ? { corridorId } : {}),
+              ...(placeId ? { placeId } : {}),
+            },
           });
         }
         return;

@@ -445,4 +445,44 @@ export const US_AIRPORTS: AirportAuthorityConfig[] = [
       },
     ],
   },
+  {
+    slug: "ted-stevens-anchorage-international-airport",
+    name: "Ted Stevens Anchorage International Airport",
+    iata: "ANC",
+    cityName: "Anchorage",
+    citySlug: "anchorage",
+    state: "Alaska",
+    country: "US",
+    summary:
+      "Southcentral Alaska’s primary air gateway for Whittier and Seward Turnagain Arm cruise transfers, Anton Anderson Tunnel timing, and Alaska Railroad or motorcoach connections.",
+    transferFocus:
+      "Best used for comparing per-seat shared shuttles and private transfers between ANC, downtown Anchorage hotels, Whittier Cruise Terminals, and Seward Cruise Ship Terminal.",
+    lat: 61.17436,
+    lng: -149.99636,
+    nearbyPortSlugs: ["whittier", "seward"],
+    nearbyCruisePortSlugs: ["whittier-alaska", "seward-alaska"],
+    knownFor: [
+      "Whittier Anton Anderson Tunnel timing",
+      "Seward Highway & Turnagain Arm cruise transfers",
+      "Same-day disembarkation flight buffer planning",
+      "Shared coach vs. private group transfer tradeoffs",
+    ],
+    faq: [
+      {
+        question: "How long is the transfer between ANC Airport and Whittier or Seward?",
+        answer:
+          "Whittier sits roughly 60 miles southeast via the one-way hourly Anton Anderson Memorial Tunnel (typically 1.5–2 hours depending on tunnel window), while Seward is roughly 125 miles south along the Seward Highway (typically 2.5–3 hours).",
+      },
+      {
+        question: "Should cruise passengers book a shared coach or private transfer from ANC?",
+        answer:
+          "Solo travelers and couples with matching embarkation windows often fit scheduled per-seat coaches, while families, groups of 4+, or late-arriving flights benefit from private vehicles timed around tunnel openings.",
+      },
+      {
+        question: "What is the best next click after the ANC airport page?",
+        answer:
+          "Open the Whittier or Seward cruise port guide for ship-day logistics, or compare verified Whittier ↔ Anchorage and Seward ↔ Anchorage transfer operators on ShuttleYa.",
+      },
+    ],
+  },
 ];

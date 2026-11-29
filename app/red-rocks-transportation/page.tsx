@@ -309,6 +309,30 @@ export default async function RedRocksTransportationPage({
               >
                 Colorado I-70 &amp; GoSno Ski Transfers →
               </Link>
+              <a
+                href="/go/dcc-to-partybusya?destination=Red+Rocks&state=CO&venue_slug=red-rocks-amphitheatre&dcc_place_id=dcc%3Avenue%3Aus-co-morrison-red-rocks%3A0001&party_size=18&source_page=%2Fred-rocks-transportation"
+                data-testid="dcc-authority-to-partybusya-red-rocks"
+                data-dcc-next-step="partybusya"
+                className="rounded-xl border border-amber-300/35 bg-amber-500/10 px-4 py-2.5 text-xs font-bold uppercase tracking-wider text-amber-100 hover:bg-amber-500/20 transition"
+              >
+                15–30 Pax Concert Party Buses (PartyBusYa) →
+              </a>
+              <a
+                href="/go/dcc-to-shuttleya?corridor=denver-to-red-rocks&dcc_corridor_id=dcc%3Acorridor%3Adenver-to-red-rocks&dcc_place_id=dcc%3Avenue%3Aus-co-morrison-red-rocks%3A0001&venue_slug=red-rocks-amphitheatre&source_page=%2Fred-rocks-transportation"
+                data-testid="dcc-authority-to-shuttleya-red-rocks"
+                data-dcc-next-step="shuttleya"
+                className="rounded-xl border border-emerald-300/35 bg-emerald-500/10 px-4 py-2.5 text-xs font-bold uppercase tracking-wider text-emerald-100 hover:bg-emerald-500/20 transition"
+              >
+                Compare Denver ↔ Red Rocks Operators (ShuttleYa) →
+              </a>
+              <a
+                href="/go/dcc-to-limousineya?city=Denver&state=CO&occasion=concert&dcc_place_id=dcc%3Avenue%3Aus-co-morrison-red-rocks%3A0001&source_page=%2Fred-rocks-transportation"
+                data-testid="dcc-authority-to-limousineya-red-rocks"
+                data-dcc-next-step="limousineya"
+                className="rounded-xl border border-cyan-300/30 bg-black/35 px-4 py-2.5 text-xs font-bold uppercase tracking-wider text-cyan-100 hover:bg-white/10 transition"
+              >
+                Chauffeured Stretch Limos &amp; Sprinters (LimousineYa) →
+              </a>
             </div>
           </section>
 
