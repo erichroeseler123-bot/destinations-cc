@@ -22,6 +22,21 @@ import {
   rfc8785Canonicalize,
 } from "@/lib/dcc/machine/v03/rfc8785AndJws";
 import { GET as getHostedCatalog } from "@/app/api/v1/cruises/hosted-catalog/route";
+import {
+  buildPortPageMetadata,
+  toScheduledCruisePortCallsOverride,
+} from "@/app/ports/[slug]/PortPageShared";
+import { resolveContextualCruiseReturnBanner } from "@/app/components/dcc/ContextualCruiseReturnBanner";
+import {
+  resolveCruisePortExcursionProfile,
+  resolveScheduledPortCall,
+} from "@/lib/dcc/cruisePortExcursionCatalogEngine";
+import {
+  buildSafePlannerSearchParamsFromCpContext,
+  evaluateUnifiedJuneauTripRecheckSync,
+  resolveCruisePromenadeSailingContext,
+  resolveCruisePromenadeSailingContextAsync,
+} from "@/lib/dcc/sharedTripRecheck";
 
 test("Track 1A DCC 1: 4-step lineCode resolution order & refusal to guess from ship name", () => {
   // Step 1: Verified physical-sailing record's canonical cruise-line field wins first
@@ -268,4 +283,221 @@ test("Track 1A DCC 3: Signed payload & strong RFC 8785 ETag compatibility on /ap
     const verified = jwsCompactVerifyEdDsa(signedEnv.jwsCompact, signedEnv.publicKeyJwk);
     assert.equal(verified.valid, true);
   }
+});
+
+test("Track 1A DCC 4: Cruise Promenade -> DCC Juneau Koningsdam handoff unifies all port modules without Royal Princess / 08:00 fallback", async () => {
+  const mockFetch: typeof fetch = async (input) => {
+    const url = String(input);
+    if (url.endsWith("/api/verified-sailings/koningsdam/2027-04-24")) {
+      return new Response(
+        JSON.stringify({
+          verified: true,
+          sailing: {
+            sailingId: "koningsdam-2027-04-24",
+            physicalSailingId: "sailing:hal:koningsdam:2027-04-24",
+            shipSlug: "koningsdam",
+            shipName: "Koningsdam",
+            sailDate: "2027-04-24",
+            itineraryDays: [
+              {
+                dayNumber: 1,
+                dayType: "embark",
+                portName: "Vancouver, BC",
+                portSlug: "vancouver",
+                departureTime: "16:00",
+              },
+              { dayNumber: 2, dayType: "sea", portName: "Inside Passage" },
+              {
+                dayNumber: 3,
+                dayType: "port",
+                portName: "Juneau, Alaska",
+                portSlug: "juneau",
+                arrivalTime: "13:30",
+                departureTime: "22:00",
+                allAboardTime: "21:30",
+                allAboardSource: "modeled",
+              },
+            ],
+            provenance: {
+              sourceUrl: "https://www.hollandamerica.com/en/us/find-a-cruise",
+              recordId: "hal-koningsdam-2027-04-24",
+              lastVerified: "2026-11-24",
+            },
+          },
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      );
+    }
+    return new Response(JSON.stringify({ verified: false }), { status: 404 });
+  };
+
+  const query = {
+    source: "cruisepromenade",
+    sailing: "sailing:hal:koningsdam:2027-04-24",
+    ship: "Koningsdam",
+    sailing_date: "2027-04-24",
+    port: "juneau",
+    port_date: "2027-04-26",
+    stop_id: "stop:juneau:2027-04-26",
+    shipArrival: "13:30",
+    shipDeparture: "22:00",
+    allAboard: "21:30",
+    allAboardSource: "modeled",
+    partySize: "2",
+  };
+
+  const { resolution, verifiedPortCallsOverride } =
+    await resolveCruisePromenadeSailingContextAsync(query, {
+      pagePortSlug: "juneau",
+      fetchImpl: mockFetch,
+    });
+
+  assert.equal(resolution.status, "active");
+  assert.equal(resolution.context.shipName, "Koningsdam");
+  assert.equal(resolution.context.embarkationDate, "2027-04-24");
+  assert.equal(resolution.context.portDate, "2027-04-26");
+  assert.equal(resolution.context.stopId, "stop:juneau:2027-04-26");
+  assert.equal(resolution.context.shipArrivalTime, "13:30");
+  assert.equal(resolution.context.shipDepartureTime, "22:00");
+  assert.equal(resolution.context.allAboardTime, "21:30");
+  assert.equal(resolution.context.allAboardSource, "modeled_planning_unverified");
+
+  // 1. Banner uses exact validated context and distinct embarkation vs port-call dates
+  const banner = resolveContextualCruiseReturnBanner(query, {
+    fallbackPortSlug: "juneau",
+    currentPathname: "/ports/juneau",
+    preResolvedCpContext: resolution,
+  });
+  assert.ok(banner);
+  assert.equal(banner.shipName, "Koningsdam");
+  assert.equal(banner.embarkationDate, "2027-04-24");
+  assert.equal(banner.portDate, "2027-04-26");
+
+  // 2. Excursion catalog schedule resolver receives the same Koningsdam context
+  const juneauProfile = resolveCruisePortExcursionProfile("juneau")!;
+  const catalogWindow = resolveScheduledPortCall({
+    portSlug: "juneau",
+    sailingDate: resolution.context.portDate,
+    embarkationDate: resolution.context.embarkationDate,
+    stopId: resolution.context.stopId,
+    shipSlug: resolution.context.shipSlug,
+    sailingId: resolution.context.canonicalSailingId,
+    shipArrivalTime: resolution.context.shipArrivalTime,
+    shipAllAboardTime: resolution.context.allAboardTime,
+    shipDepartureTime: resolution.context.shipDepartureTime,
+    profile: juneauProfile,
+    scheduledPortCallsOverride: toScheduledCruisePortCallsOverride(
+      verifiedPortCallsOverride,
+    ),
+  });
+  assert.equal(catalogWindow.shipName, "Koningsdam");
+  assert.equal(catalogWindow.shipArrivalTime, "13:30");
+  assert.equal(catalogWindow.shipDepartureTime, "22:00");
+  assert.equal(catalogWindow.shipAllAboardTime, "21:30");
+  assert.equal(catalogWindow.sailingDate, "2027-04-26");
+  assert.equal(catalogWindow.embarkationDate, "2027-04-24");
+
+  // 3. Juneau planner + SharedTripRecheckCard receive safe validated params with zero Royal Princess / 08:00 fallback
+  const safePlannerParams = buildSafePlannerSearchParamsFromCpContext(
+    resolution,
+    query,
+  );
+  assert.equal(safePlannerParams.cp_validated, "1");
+  assert.equal(safePlannerParams.ship, "Koningsdam");
+  assert.equal(safePlannerParams.shipArrival, "13:30");
+  assert.equal(safePlannerParams.arrive, "13:30");
+  assert.equal(safePlannerParams.shipDeparture, "22:00");
+  assert.equal(safePlannerParams.allAboard, "21:30");
+  assert.equal(safePlannerParams.port_date, "2027-04-26");
+  assert.equal(safePlannerParams.sailing_date, "2027-04-24");
+
+  const recheck = evaluateUnifiedJuneauTripRecheckSync({
+    ship: String(safePlannerParams.ship),
+    sailingId: String(safePlannerParams.sailing),
+    stopId: String(safePlannerParams.stop_id),
+    embarkationDate: String(safePlannerParams.sailing_date),
+    date: String(safePlannerParams.port_date),
+    arrivalTime: String(safePlannerParams.shipArrival),
+    departureTime: String(safePlannerParams.shipDeparture),
+    allAboardTime: String(safePlannerParams.allAboard),
+    allAboardSource: "modeled_planning_unverified",
+  });
+  assert.equal(recheck.input.ship, "Koningsdam");
+  assert.notEqual(recheck.input.ship, "Royal Princess");
+  assert.equal(recheck.input.arrivalTime, "13:30");
+  assert.notEqual(recheck.input.arrivalTime, "08:00");
+  assert.equal(recheck.input.departureTime, "22:00");
+  assert.equal(recheck.recheckCard.sailingSummary?.shipName, "Koningsdam");
+  assert.equal(recheck.recheckCard.sailingSummary?.embarkationDate, "2027-04-24");
+  assert.equal(recheck.recheckCard.sailingSummary?.portDate, "2027-04-26");
+  assert.equal(recheck.recheckCard.sailingSummary?.departureTime, "22:00");
+  assert.match(recheck.recheckCard.whatChanged, /Koningsdam/);
+  assert.doesNotMatch(recheck.recheckCard.whatChanged, /Royal Princess/);
+});
+
+test("Track 1A DCC 5: Duplicate-stop stop_id disambiguation, invalid/missing sailing fallback, and clean canonical metadata", async () => {
+  const mock404Fetch: typeof fetch = async () =>
+    new Response(JSON.stringify({ verified: false }), { status: 404 });
+
+  // Duplicate stop on INDY-2027-01-24 (Miami 2027-01-24 embark + 2027-01-31 debark)
+  const ambig = resolveCruisePromenadeSailingContext(
+    {
+      source: "cruisepromenade",
+      sailing: "sailing:rccl:independence-of-the-seas:2027-01-24",
+      port: "portmiami",
+    },
+    { pagePortSlug: "portmiami" },
+  );
+  assert.equal(ambig.status, "ambiguous_stop");
+  assert.equal(ambig.candidateStops.length, 2);
+  assert.deepEqual(
+    buildSafePlannerSearchParamsFromCpContext(ambig, { ship: "Spoofed" }),
+    { cp_context_blocked: "1" },
+  );
+
+  const resolvedStop2 = resolveCruisePromenadeSailingContext(
+    {
+      source: "cruisepromenade",
+      sailing: "sailing:rccl:independence-of-the-seas:2027-01-24",
+      port: "portmiami",
+      stop_id: "stop:miami:2027-01-31",
+    },
+    { pagePortSlug: "portmiami" },
+  );
+  assert.equal(resolvedStop2.status, "active");
+  assert.equal(resolvedStop2.context.portDate, "2027-01-31");
+  assert.equal(resolvedStop2.context.embarkationDate, "2027-01-24");
+  assert.equal(resolvedStop2.context.shipArrivalTime, "06:00");
+  assert.equal(resolvedStop2.context.shipDepartureTime, null);
+
+  // Invalid / unresolvable sailing reference -> unavailable + blocked planner params
+  const invalidRes = await resolveCruisePromenadeSailingContextAsync(
+    {
+      source: "cruisepromenade",
+      sailing: "sailing:hal:koningsdam:2099-01-01",
+      ship: "Fake Ship",
+      port: "juneau",
+      port_date: "2099-01-03",
+      shipArrival: "13:30",
+      shipDeparture: "22:00",
+      allAboard: "21:30",
+    },
+    { pagePortSlug: "juneau", fetchImpl: mock404Fetch },
+  );
+  assert.equal(invalidRes.resolution.status, "unavailable");
+  assert.equal(invalidRes.resolution.reason, "sailing_not_found");
+  assert.deepEqual(
+    buildSafePlannerSearchParamsFromCpContext(invalidRes.resolution, {
+      ship: "Fake Ship",
+      shipArrival: "13:30",
+    }),
+    { cp_context_blocked: "1" },
+  );
+
+  // Clean canonical URL for /ports/juneau remains independent of query params
+  const metadata = buildPortPageMetadata("juneau", false);
+  assert.equal(
+    metadata.alternates?.canonical,
+    "https://destinationcommandcenter.com/ports/juneau",
+  );
 });

@@ -36,7 +36,997 @@ import {
   evaluateJuneauBackupFlow,
   type JuneauBackupFlowContext,
 } from "@/lib/dcc/dockRolloutContext";
+import {
+  getPortClockLedger,
+  hasPublishedPortClockEvidence,
+  type PortClockRecord,
+} from "@/lib/dcc/cruise/portClockLedger";
 import type { readCoops } from "@/lib/dcc/extendedCoordinateFeeds";
+
+// ============================================================================
+// Shared Cruise Promenade -> DCC Sailing-Context Resolution Contract
+// ============================================================================
+
+export type CruisePromenadeAllAboardSource =
+  | "published_sailing_record"
+  | "modeled_planning_unverified"
+  | "handoff_planning_unverified"
+  | "unconfirmed";
+
+export type CruisePromenadeContextUnavailableReason =
+  | "missing_sailing_id"
+  | "sailing_not_found"
+  | "port_mismatch"
+  | "port_not_on_sailing"
+  | "stop_not_found"
+  | "sailing_date_mismatch"
+  | "port_date_mismatch"
+  | "ship_mismatch";
+
+export interface CruisePromenadeStopCandidate {
+  stopId: string;
+  dayNumber: number;
+  portSlug: string;
+  portDate: string;
+  arrivalTime: string | null;
+  departureTime: string | null;
+  publishedAllAboardTime: string | null;
+  label: string;
+}
+
+export interface ActiveCruisePromenadeSailingContext {
+  source: "cruisepromenade";
+  sailingId: string;
+  requestedSailingId: string;
+  canonicalSailingId: string;
+  shipName: string;
+  shipSlug: string;
+  embarkationDate: string | null;
+  portSlug: string;
+  portDate: string;
+  stopId: string;
+  dayNumber: number;
+  shipArrivalTime: string | null;
+  shipDepartureTime: string | null;
+  allAboardTime: string | null;
+  allAboardSource: CruisePromenadeAllAboardSource;
+  partySize: number;
+  stage: string | null;
+  shareCode: string | null;
+  journeyId: string | null;
+  returnOrigin: string | null;
+  qaTest: boolean;
+}
+
+export type CruisePromenadeSailingContextResolution =
+  | {
+      status: "none";
+      isCruisePromenadeHandoff: false;
+      context: null;
+      reason: null;
+      notice: null;
+      candidateStops: [];
+    }
+  | {
+      status: "active";
+      isCruisePromenadeHandoff: true;
+      context: ActiveCruisePromenadeSailingContext;
+      reason: null;
+      notice: null;
+      candidateStops: CruisePromenadeStopCandidate[];
+    }
+  | {
+      status: "ambiguous_stop";
+      isCruisePromenadeHandoff: true;
+      context: null;
+      reason: "multiple_stops_require_stop_id";
+      notice: string;
+      sailingSummary: {
+        sailingId: string;
+        canonicalSailingId: string;
+        shipName: string;
+        shipSlug: string;
+        embarkationDate: string | null;
+        portSlug: string;
+        partySize: number;
+      };
+      candidateStops: CruisePromenadeStopCandidate[];
+    }
+  | {
+      status: "unavailable";
+      isCruisePromenadeHandoff: true;
+      context: null;
+      reason: CruisePromenadeContextUnavailableReason;
+      notice: string;
+      candidateStops: [];
+    };
+
+export type QueryParamBag =
+  | URLSearchParams
+  | Record<string, string | string[] | undefined | null>;
+
+const CP_ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+const CP_HHMM_RE = /^([01]?\d|2[0-3]):([0-5]\d)$/;
+const CP_SAFE_SHARE_CODE_RE = /^[a-zA-Z0-9_-]{6,32}$/;
+const CP_SAFE_JOURNEY_ID_RE = /^[a-zA-Z0-9_-]{8,64}$/;
+const CP_SAFE_STAGE_RE = /^[a-zA-Z0-9_-]{1,48}$/;
+const CP_EMAIL_RE = /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi;
+const CP_CANONICAL_SAILING_ID_RE = /^sailing:([a-z0-9-]+):([a-z0-9-]+):(\d{4}-\d{2}-\d{2})$/i;
+const CP_SAFE_PREVIEW_ORIGIN_RE = /^https:\/\/cruisepromenade(?:-[a-z0-9-]+)?\.vercel\.app$/i;
+
+function readQueryBagParam(raw: QueryParamBag | null | undefined, key: string): string | null {
+  if (!raw) return null;
+  if (raw instanceof URLSearchParams) {
+    return raw.get(key);
+  }
+  const value = raw[key];
+  if (Array.isArray(value)) return typeof value[0] === "string" ? value[0] : null;
+  return typeof value === "string" ? value : null;
+}
+
+function cleanQueryBagText(raw: string | null | undefined, maxLen = 120): string | null {
+  if (!raw) return null;
+  const cleaned = raw
+    .replace(CP_EMAIL_RE, "")
+    .replace(/\bdcc_ctx_[a-z0-9_-]+/gi, "")
+    .trim()
+    .slice(0, maxLen);
+  return cleaned || null;
+}
+
+function isValidIsoCalendarDate(raw: string | null | undefined): raw is string {
+  if (!raw || !CP_ISO_DATE_RE.test(raw.trim())) return false;
+  const trimmed = raw.trim();
+  const parsed = new Date(`${trimmed}T00:00:00Z`);
+  return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === trimmed;
+}
+
+function parseStrictClockHhMm(raw: string | null | undefined): string | null {
+  if (!raw) return null;
+  const trimmed = raw.trim();
+  const m = CP_HHMM_RE.exec(trimmed);
+  if (!m) return null;
+  return `${String(Number(m[1])).padStart(2, "0")}:${m[2]}`;
+}
+
+function hhmmToMinutes(hhmm: string | null | undefined): number | null {
+  const normalized = parseStrictClockHhMm(hhmm);
+  if (!normalized) return null;
+  const [h, m] = normalized.split(":").map(Number);
+  return h * 60 + m;
+}
+
+export function normalizeCruiseContextPortSlug(raw: string | null | undefined): string {
+  const normalized = String(raw || "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+  if (!normalized) return "";
+  const aliases: Record<string, string> = {
+    "juneau-alaska": "juneau",
+    "skagway-alaska": "skagway",
+    "ketchikan-alaska": "ketchikan",
+    "seward-alaska": "seward",
+    portmiami: "miami",
+    "george-town-grand-cayman": "grand-cayman",
+    "belize-city": "belize",
+    "harvest-caye": "belize",
+    "victoria-british-columbia": "victoria",
+    "falmouth-jamaica": "falmouth",
+    philipsburg: "st-maarten",
+    "port-everglades": "fort-lauderdale",
+  };
+  return aliases[normalized] ?? normalized;
+}
+
+function normalizeCruiseContextShipSlug(raw: string | null | undefined): string {
+  return String(raw || "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+}
+
+function extractEmbarkationDateFromPortClockRecords(
+  records: ReadonlyArray<PortClockRecord>,
+): string | null {
+  const idCandidates: string[] = [];
+  for (const r of records) {
+    if (r.sailingId) idCandidates.push(r.sailingId);
+    for (const alias of r.sailingAliases ?? []) {
+      if (alias) idCandidates.push(alias);
+    }
+  }
+  for (const token of idCandidates) {
+    const canonicalMatch = /^sailing:[a-z0-9-]+:[a-z0-9-]+:(\d{4}-\d{2}-\d{2})$/i.exec(
+      token.trim(),
+    );
+    if (canonicalMatch && isValidIsoCalendarDate(canonicalMatch[1])) {
+      return canonicalMatch[1];
+    }
+  }
+  for (const token of idCandidates) {
+    const isoTail = /(\d{4}-\d{2}-\d{2})$/.exec(token.trim());
+    if (isoTail && isValidIsoCalendarDate(isoTail[1])) {
+      return isoTail[1];
+    }
+  }
+  for (const token of idCandidates) {
+    const compactTail = /(20\d{2})(\d{2})(\d{2})$/.exec(token.trim());
+    if (compactTail) {
+      const candidate = `${compactTail[1]}-${compactTail[2]}-${compactTail[3]}`;
+      if (isValidIsoCalendarDate(candidate)) {
+        return candidate;
+      }
+    }
+  }
+  const validDates = records
+    .map((r) => r.callDate)
+    .filter((d): d is string => isValidIsoCalendarDate(d))
+    .sort();
+  return validDates[0] ?? null;
+}
+
+function resolveCanonicalSailingIdFromRecords(
+  records: ReadonlyArray<PortClockRecord>,
+): string {
+  for (const r of records) {
+    for (const alias of r.sailingAliases ?? []) {
+      if (/^sailing:[a-z0-9-]+:[a-z0-9-]+:\d{4}-\d{2}-\d{2}$/i.test(alias.trim())) {
+        return alias.trim();
+      }
+    }
+  }
+  return records[0]?.sailingId ?? "";
+}
+
+export function buildStablePortStopId(
+  record: Pick<PortClockRecord, "portSlug" | "callDate"> & { stopId?: string | null },
+  occurrenceIndex = 1,
+): string {
+  const explicit = record.stopId?.trim();
+  if (explicit) return explicit;
+  const port = normalizeCruiseContextPortSlug(record.portSlug);
+  const date = record.callDate.trim();
+  return occurrenceIndex > 1 ? `stop:${port}:${date}:${occurrenceIndex}` : `stop:${port}:${date}`;
+}
+
+function computeItineraryDayNumber(
+  embarkationDate: string | null,
+  callDate: string,
+  fallbackIndex: number,
+): number {
+  if (isValidIsoCalendarDate(embarkationDate) && isValidIsoCalendarDate(callDate)) {
+    const diffDays = Math.round(
+      (Date.parse(`${callDate}T00:00:00Z`) - Date.parse(`${embarkationDate}T00:00:00Z`)) /
+        86_400_000,
+    );
+    if (Number.isFinite(diffDays) && diffDays >= 0) {
+      return diffDays + 1;
+    }
+  }
+  return fallbackIndex + 1;
+}
+
+export function matchesStablePortStopId(
+  candidate: {
+    stopId?: string | null;
+    dayNumber?: number;
+    portSlug: string;
+    portDate?: string;
+    sailingDate?: string;
+  },
+  rawStopId: string,
+  sailingIds: ReadonlyArray<string> = [],
+): boolean {
+  const rawTrimmed = rawStopId.trim().toLowerCase();
+  if (!rawTrimmed) return false;
+
+  const stopTokenMatch = /^stop:([^:]+):(\d{4}-\d{2}-\d{2})(?::(\d+))?$/i.exec(rawTrimmed);
+  const normalizedNeedle = stopTokenMatch
+    ? `stop:${normalizeCruiseContextPortSlug(stopTokenMatch[1])}:${stopTokenMatch[2]}${
+        stopTokenMatch[3] && Number(stopTokenMatch[3]) > 1 ? `:${stopTokenMatch[3]}` : ""
+      }`
+    : rawTrimmed;
+
+  const normPort = normalizeCruiseContextPortSlug(candidate.portSlug);
+  const effectiveDate = (candidate.portDate ?? candidate.sailingDate ?? "").trim();
+  const baseStopId = (
+    candidate.stopId?.trim() || `stop:${normPort}:${effectiveDate}`
+  ).toLowerCase();
+  const normalizedBaseStopMatch = /^stop:([^:]+):(\d{4}-\d{2}-\d{2})(?::(\d+))?$/i.exec(
+    baseStopId,
+  );
+  const canonicalStopId = normalizedBaseStopMatch
+    ? `stop:${normalizeCruiseContextPortSlug(normalizedBaseStopMatch[1])}:${
+        normalizedBaseStopMatch[2]
+      }${
+        normalizedBaseStopMatch[3] && Number(normalizedBaseStopMatch[3]) > 1
+          ? `:${normalizedBaseStopMatch[3]}`
+          : ""
+      }`
+    : baseStopId;
+
+  const accepted = new Set<string>([
+    baseStopId,
+    canonicalStopId,
+    `${normPort}:${effectiveDate}`,
+    `${normPort}-${effectiveDate}`,
+  ]);
+
+  if (typeof candidate.dayNumber === "number" && Number.isFinite(candidate.dayNumber)) {
+    accepted.add(`day-${candidate.dayNumber}-${normPort}`);
+    accepted.add(`day-${candidate.dayNumber}`);
+  }
+
+  for (const sid of sailingIds) {
+    const s = sid.trim().toLowerCase();
+    if (!s) continue;
+    accepted.add(`${s}:${normPort}:${effectiveDate}`);
+    accepted.add(`${s}:${canonicalStopId}`);
+    if (typeof candidate.dayNumber === "number" && Number.isFinite(candidate.dayNumber)) {
+      accepted.add(`${s}:day-${candidate.dayNumber}`);
+    }
+  }
+
+  return accepted.has(rawTrimmed) || accepted.has(normalizedNeedle);
+}
+
+/**
+ * Parses and validates one active Cruise Promenade -> DCC sailing/stop context
+ * strictly against DCC's authoritative Port-Clock Ledger (or an explicit verified
+ * sailing schedule override). Never treats arbitrary unverified query values as valid.
+ */
+export function resolveCruisePromenadeSailingContext(
+  rawParams: QueryParamBag | null | undefined,
+  options?: {
+    pagePortSlug?: string | null;
+    scheduledPortCallsOverride?: ReadonlyArray<PortClockRecord & { stopId?: string }>;
+  },
+): CruisePromenadeSailingContextResolution {
+  const rawSource = cleanQueryBagText(
+    readQueryBagParam(rawParams, "source") ||
+      readQueryBagParam(rawParams, "utm_source") ||
+      readQueryBagParam(rawParams, "from"),
+    40,
+  )?.toLowerCase();
+
+  if (rawSource !== "cruisepromenade") {
+    return {
+      status: "none",
+      isCruisePromenadeHandoff: false,
+      context: null,
+      reason: null,
+      notice: null,
+      candidateStops: [],
+    };
+  }
+
+  const rawSailingId = cleanQueryBagText(
+    readQueryBagParam(rawParams, "sailing") ||
+      readQueryBagParam(rawParams, "sailingId") ||
+      readQueryBagParam(rawParams, "sailing_id"),
+    120,
+  );
+
+  if (!rawSailingId) {
+    return {
+      status: "unavailable",
+      isCruisePromenadeHandoff: true,
+      context: null,
+      reason: "missing_sailing_id",
+      notice:
+        "Cruise Promenade sailing context unavailable: no canonical sailing reference was included in the handoff link. Showing the standard port guide without personalized ship timing.",
+      candidateStops: [],
+    };
+  }
+
+  const pagePortSlug = normalizeCruiseContextPortSlug(options?.pagePortSlug);
+  const queryPortSlug = normalizeCruiseContextPortSlug(readQueryBagParam(rawParams, "port"));
+  const targetPortSlug = pagePortSlug || queryPortSlug;
+
+  if (pagePortSlug && queryPortSlug && pagePortSlug !== queryPortSlug) {
+    return {
+      status: "unavailable",
+      isCruisePromenadeHandoff: true,
+      context: null,
+      reason: "port_mismatch",
+      notice:
+        "Cruise Promenade sailing context unavailable: the handoff link referenced a different port than this page. Showing the standard port guide without personalized ship timing.",
+      candidateStops: [],
+    };
+  }
+
+  const ledgerCalls = options?.scheduledPortCallsOverride ?? getPortClockLedger().portCalls;
+  const idLower = rawSailingId.toLowerCase();
+  const sailingCalls = ledgerCalls.filter(
+    (row) =>
+      row.sailingId.toLowerCase() === idLower ||
+      (row.sailingAliases ?? []).some((alias) => alias.toLowerCase() === idLower),
+  );
+
+  if (sailingCalls.length === 0) {
+    return {
+      status: "unavailable",
+      isCruisePromenadeHandoff: true,
+      context: null,
+      reason: "sailing_not_found",
+      notice:
+        "Cruise Promenade sailing context unavailable: this sailing reference could not be verified in DCC's port schedule registry. Showing the standard port guide without personalized ship timing.",
+      candidateStops: [],
+    };
+  }
+
+  const orderedSailingCalls = [...sailingCalls].sort((a, b) => {
+    const dateCmp = a.callDate.localeCompare(b.callDate);
+    if (dateCmp !== 0) return dateCmp;
+    return (a.arrivalTime ?? "").localeCompare(b.arrivalTime ?? "");
+  });
+
+  const primaryRow = orderedSailingCalls[0]!;
+  const embarkationDate = extractEmbarkationDateFromPortClockRecords(orderedSailingCalls);
+  const canonicalSailingId = resolveCanonicalSailingIdFromRecords(orderedSailingCalls);
+
+  const rawEmbarkParam = cleanQueryBagText(
+    readQueryBagParam(rawParams, "sailing_date") ||
+      readQueryBagParam(rawParams, "sailDate") ||
+      readQueryBagParam(rawParams, "sailingDate"),
+    16,
+  );
+  if (rawEmbarkParam) {
+    if (!isValidIsoCalendarDate(rawEmbarkParam) || (embarkationDate && rawEmbarkParam !== embarkationDate)) {
+      return {
+        status: "unavailable",
+        isCruisePromenadeHandoff: true,
+        context: null,
+        reason: "sailing_date_mismatch",
+        notice:
+          "Cruise Promenade sailing context unavailable: the embarkation date in the handoff did not match the verified sailing record. Showing the standard port guide without personalized ship timing.",
+        candidateStops: [],
+      };
+    }
+  }
+
+  const rawShipParam = cleanQueryBagText(readQueryBagParam(rawParams, "ship"), 80);
+  if (rawShipParam) {
+    const normalizedQueryShip = normalizeCruiseContextShipSlug(rawShipParam);
+    const normalizedRecordShipSlug = normalizeCruiseContextShipSlug(primaryRow.shipSlug);
+    const normalizedRecordShipName = normalizeCruiseContextShipSlug(primaryRow.shipName);
+    if (
+      normalizedQueryShip &&
+      normalizedQueryShip !== normalizedRecordShipSlug &&
+      normalizedQueryShip !== normalizedRecordShipName
+    ) {
+      return {
+        status: "unavailable",
+        isCruisePromenadeHandoff: true,
+        context: null,
+        reason: "ship_mismatch",
+        notice:
+          "Cruise Promenade sailing context unavailable: the ship in the handoff did not match the verified sailing record. Showing the standard port guide without personalized ship timing.",
+        candidateStops: [],
+      };
+    }
+  }
+
+  const occurrenceCounters = new Map<string, number>();
+  const allStopCandidates: Array<{
+    record: PortClockRecord & { stopId?: string };
+    candidate: CruisePromenadeStopCandidate;
+  }> = orderedSailingCalls.map((rec, idx) => {
+    const normPort = normalizeCruiseContextPortSlug(rec.portSlug);
+    const key = `${normPort}|${rec.callDate}`;
+    const occ = (occurrenceCounters.get(key) ?? 0) + 1;
+    occurrenceCounters.set(key, occ);
+    const stopId = buildStablePortStopId(rec, occ);
+    const dayNumber = computeItineraryDayNumber(embarkationDate, rec.callDate, idx);
+    const publishedAllAboard = hasPublishedPortClockEvidence(rec)
+      ? rec.publishedAllAboardTime
+      : null;
+    const timingBits = [
+      rec.arrivalTime ? `Arrive ${rec.arrivalTime}` : null,
+      rec.departureTime ? `Depart ${rec.departureTime}` : null,
+    ].filter(Boolean);
+    return {
+      record: rec,
+      candidate: {
+        stopId,
+        dayNumber,
+        portSlug: normPort,
+        portDate: rec.callDate,
+        arrivalTime: parseStrictClockHhMm(rec.arrivalTime),
+        departureTime: parseStrictClockHhMm(rec.departureTime),
+        publishedAllAboardTime: parseStrictClockHhMm(publishedAllAboard),
+        label: `Day ${dayNumber} · ${rec.callDate}${timingBits.length ? ` (${timingBits.join(" · ")})` : ""}`,
+      },
+    };
+  });
+
+  const matchingPortEntries = targetPortSlug
+    ? allStopCandidates.filter((item) => item.candidate.portSlug === targetPortSlug)
+    : allStopCandidates;
+
+  if (matchingPortEntries.length === 0) {
+    return {
+      status: "unavailable",
+      isCruisePromenadeHandoff: true,
+      context: null,
+      reason: "port_not_on_sailing",
+      notice:
+        "Cruise Promenade sailing context unavailable: this sailing does not have a verified call at this port in DCC's schedule registry. Showing the standard port guide without personalized ship timing.",
+      candidateStops: [],
+    };
+  }
+
+  const rawPartySize = readQueryBagParam(rawParams, "partySize") || readQueryBagParam(rawParams, "party_size");
+  const parsedParty = rawPartySize ? Number(rawPartySize) : NaN;
+  const partySize =
+    Number.isInteger(parsedParty) && parsedParty >= 1 && parsedParty <= 20 ? parsedParty : 2;
+
+  const rawStopId = cleanQueryBagText(
+    readQueryBagParam(rawParams, "stop_id") || readQueryBagParam(rawParams, "stopId"),
+    120,
+  );
+  const rawPortDate = cleanQueryBagText(
+    readQueryBagParam(rawParams, "port_date") ||
+      readQueryBagParam(rawParams, "portDate") ||
+      readQueryBagParam(rawParams, "date"),
+    16,
+  );
+
+  if (rawPortDate && !isValidIsoCalendarDate(rawPortDate)) {
+    return {
+      status: "unavailable",
+      isCruisePromenadeHandoff: true,
+      context: null,
+      reason: "port_date_mismatch",
+      notice:
+        "Cruise Promenade sailing context unavailable: the port-call date in the handoff was invalid. Showing the standard port guide without personalized ship timing.",
+      candidateStops: [],
+    };
+  }
+
+  const sailingIdTokens = [
+    primaryRow.sailingId,
+    canonicalSailingId,
+    rawSailingId,
+    ...(primaryRow.sailingAliases ?? []),
+  ];
+
+  let selectedEntries = matchingPortEntries;
+
+  if (rawStopId) {
+    selectedEntries = matchingPortEntries.filter((entry) =>
+      matchesStablePortStopId(entry.candidate, rawStopId, sailingIdTokens),
+    );
+    if (selectedEntries.length === 0) {
+      return {
+        status: "unavailable",
+        isCruisePromenadeHandoff: true,
+        context: null,
+        reason: "stop_not_found",
+        notice:
+          "Cruise Promenade sailing context unavailable: the requested stop_id did not match a verified stop for this sailing and port. Showing the standard port guide without personalized ship timing.",
+        candidateStops: [],
+      };
+    }
+  } else if (matchingPortEntries.length > 1 && rawPortDate) {
+    const byDate = matchingPortEntries.filter((entry) => entry.candidate.portDate === rawPortDate);
+    if (byDate.length === 1) {
+      selectedEntries = byDate;
+    } else if (byDate.length === 0) {
+      return {
+        status: "unavailable",
+        isCruisePromenadeHandoff: true,
+        context: null,
+        reason: "port_date_mismatch",
+        notice:
+          "Cruise Promenade sailing context unavailable: the port-call date did not match any verified stop for this sailing at this port. Showing the standard port guide without personalized ship timing.",
+        candidateStops: [],
+      };
+    } else {
+      selectedEntries = byDate;
+    }
+  }
+
+  if (selectedEntries.length > 1) {
+    return {
+      status: "ambiguous_stop",
+      isCruisePromenadeHandoff: true,
+      context: null,
+      reason: "multiple_stops_require_stop_id",
+      notice: `${primaryRow.shipName} (${canonicalSailingId}) calls at this port ${selectedEntries.length} times on this itinerary. Choose your exact port stop below before applying port-day timing.`,
+      sailingSummary: {
+        sailingId: primaryRow.sailingId,
+        canonicalSailingId,
+        shipName: primaryRow.shipName,
+        shipSlug: primaryRow.shipSlug,
+        embarkationDate,
+        portSlug: matchingPortEntries[0]!.candidate.portSlug,
+        partySize,
+      },
+      candidateStops: selectedEntries.map((e) => e.candidate),
+    };
+  }
+
+  const chosen = selectedEntries[0]!;
+  if (rawPortDate && chosen.candidate.portDate !== rawPortDate) {
+    return {
+      status: "unavailable",
+      isCruisePromenadeHandoff: true,
+      context: null,
+      reason: "port_date_mismatch",
+      notice:
+        "Cruise Promenade sailing context unavailable: the port-call date in the handoff did not match the verified itinerary stop. Showing the standard port guide without personalized ship timing.",
+      candidateStops: [],
+    };
+  }
+
+  const shipArrivalTime = chosen.candidate.arrivalTime;
+  const shipDepartureTime = chosen.candidate.departureTime;
+  const publishedAllAboard = chosen.candidate.publishedAllAboardTime;
+
+  const rawQueryAllAboard = parseStrictClockHhMm(
+    readQueryBagParam(rawParams, "allAboard") || readQueryBagParam(rawParams, "all_aboard"),
+  );
+  const rawAllAboardSourceParam = cleanQueryBagText(
+    readQueryBagParam(rawParams, "allAboardSource"),
+    32,
+  )?.toLowerCase();
+
+  let allAboardTime: string | null = null;
+  let allAboardSource: CruisePromenadeAllAboardSource = "unconfirmed";
+
+  // Never silently derive all-aboard from departure when allAboard is omitted or unconfirmed.
+  if (publishedAllAboard) {
+    allAboardTime = publishedAllAboard;
+    allAboardSource = "published_sailing_record";
+  } else if (rawQueryAllAboard) {
+    const arrMin = hhmmToMinutes(shipArrivalTime);
+    const depMin = hhmmToMinutes(shipDepartureTime);
+    const aaMin = hhmmToMinutes(rawQueryAllAboard);
+    const afterArrival = arrMin === null || (aaMin !== null && aaMin > arrMin);
+    const beforeDeparture = depMin === null || (aaMin !== null && aaMin < depMin);
+    if (afterArrival && beforeDeparture) {
+      allAboardTime = rawQueryAllAboard;
+      allAboardSource =
+        rawAllAboardSourceParam === "modeled"
+          ? "modeled_planning_unverified"
+          : "handoff_planning_unverified";
+    }
+  }
+
+  const rawStage = cleanQueryBagText(readQueryBagParam(rawParams, "stage"), 48);
+  const stage = rawStage && CP_SAFE_STAGE_RE.test(rawStage) ? rawStage : null;
+  const rawShareCode = cleanQueryBagText(
+    readQueryBagParam(rawParams, "shareCode") || readQueryBagParam(rawParams, "share_code"),
+    32,
+  );
+  const shareCode =
+    rawShareCode && CP_SAFE_SHARE_CODE_RE.test(rawShareCode) && !rawShareCode.startsWith("dcc_ctx_")
+      ? rawShareCode
+      : null;
+  const rawJourney = cleanQueryBagText(
+    readQueryBagParam(rawParams, "journey_id") || readQueryBagParam(rawParams, "journeyId"),
+    64,
+  );
+  const journeyId =
+    rawJourney && CP_SAFE_JOURNEY_ID_RE.test(rawJourney) && !rawJourney.startsWith("dcc_ctx_")
+      ? rawJourney
+      : null;
+  const returnOrigin =
+    cleanQueryBagText(readQueryBagParam(rawParams, "return_origin"), 120)?.replace(/\/+$/, "") ??
+    null;
+  const qaTest =
+    readQueryBagParam(rawParams, "qa_test") === "1" ||
+    readQueryBagParam(rawParams, "is_test") === "1";
+
+  return {
+    status: "active",
+    isCruisePromenadeHandoff: true,
+    context: {
+      source: "cruisepromenade",
+      sailingId: primaryRow.sailingId,
+      requestedSailingId: rawSailingId,
+      canonicalSailingId,
+      shipName: primaryRow.shipName,
+      shipSlug: primaryRow.shipSlug,
+      embarkationDate,
+      portSlug: chosen.candidate.portSlug,
+      portDate: chosen.candidate.portDate,
+      stopId: chosen.candidate.stopId,
+      dayNumber: chosen.candidate.dayNumber,
+      shipArrivalTime,
+      shipDepartureTime,
+      allAboardTime,
+      allAboardSource,
+      partySize,
+      stage,
+      shareCode,
+      journeyId,
+      returnOrigin,
+      qaTest,
+    },
+    reason: null,
+    notice: null,
+    candidateStops: matchingPortEntries.map((e) => e.candidate),
+  };
+}
+
+function addIsoDaysUtc(baseIsoDate: string, offsetDays: number): string | null {
+  if (!isValidIsoCalendarDate(baseIsoDate)) return null;
+  const d = new Date(`${baseIsoDate}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + offsetDays);
+  return Number.isFinite(d.getTime()) ? d.toISOString().slice(0, 10) : null;
+}
+
+/**
+ * Fetches verified port calls from Cruise Promenade's authoritative first-party
+ * `/api/verified-sailings/{shipSlug}/{sailDate}` endpoint (the same source used by
+ * `scripts/dcc/compare-port-clock.mjs`) when a canonical `sailing:<line>:<ship>:<date>`
+ * reference is not in DCC's 31-row static port-clock ledger snapshot.
+ */
+export async function fetchVerifiedCruisePromenadeSailingPortCalls(params: {
+  canonicalSailingId: string;
+  returnOrigin?: string | null;
+  fetchImpl?: typeof fetch;
+}): Promise<Array<PortClockRecord & { stopId?: string }> | null> {
+  const match = CP_CANONICAL_SAILING_ID_RE.exec(params.canonicalSailingId.trim());
+  if (!match) return null;
+  const shipSlug = match[2]!.toLowerCase();
+  const sailDate = match[3]!;
+  if (!isValidIsoCalendarDate(sailDate)) return null;
+
+  const cleanOrigin = params.returnOrigin?.trim().replace(/\/+$/, "") || "";
+  const apiOrigin =
+    cleanOrigin && CP_SAFE_PREVIEW_ORIGIN_RE.test(cleanOrigin)
+      ? cleanOrigin
+      : "https://cruisepromenade.com";
+
+  const fetcher = params.fetchImpl ?? fetch;
+  try {
+    const endpoint = `${apiOrigin}/api/verified-sailings/${encodeURIComponent(shipSlug)}/${encodeURIComponent(sailDate)}`;
+    const res = await fetcher(endpoint, {
+      headers: { Accept: "application/json" },
+      signal: AbortSignal.timeout(3500),
+      next: { revalidate: 300 },
+    } as RequestInit);
+    if (!res.ok) return null;
+    const payload = (await res.json()) as {
+      verified?: boolean;
+      sailing?: {
+        sailingId?: string;
+        physicalSailingId?: string;
+        shipSlug?: string;
+        shipName?: string;
+        sailDate?: string;
+        itineraryDays?: Array<{
+          dayNumber?: number;
+          dayType?: string;
+          portName?: string;
+          portSlug?: string;
+          arrivalTime?: string;
+          departureTime?: string;
+          allAboardTime?: string;
+          allAboardSource?: string;
+        }>;
+        provenance?: {
+          sourceUrl?: string;
+          recordId?: string;
+          lastVerified?: string;
+        };
+      };
+    };
+    if (!payload?.verified || !payload.sailing) return null;
+    const s = payload.sailing;
+    const returnedPhysicalId = String(s.physicalSailingId || "").trim();
+    if (
+      !returnedPhysicalId ||
+      returnedPhysicalId.toLowerCase() !== params.canonicalSailingId.trim().toLowerCase()
+    ) {
+      return null;
+    }
+    if (
+      String(s.shipSlug || "").trim().toLowerCase() !== shipSlug ||
+      String(s.sailDate || "").trim() !== sailDate ||
+      !Array.isArray(s.itineraryDays)
+    ) {
+      return null;
+    }
+
+    const checkedAtRaw = String(s.provenance?.lastVerified || "").slice(0, 10);
+    const checkedAt = isValidIsoCalendarDate(checkedAtRaw) ? checkedAtRaw : "2026-11-24";
+    const cpRecordUrl = `${apiOrigin}/api/verified-sailings/${encodeURIComponent(shipSlug)}/${encodeURIComponent(sailDate)}`;
+
+    const occurrenceCounters = new Map<string, number>();
+    const out: Array<PortClockRecord & { stopId?: string }> = [];
+
+    for (const day of s.itineraryDays) {
+      if (!day || day.dayType === "sea" || day.dayType === "unknown") continue;
+      const dayNum = typeof day.dayNumber === "number" && day.dayNumber >= 1 ? day.dayNumber : null;
+      if (dayNum === null) continue;
+      const callDate = addIsoDaysUtc(sailDate, dayNum - 1);
+      if (!callDate) continue;
+      const normPort = normalizeCruiseContextPortSlug(day.portSlug || day.portName);
+      if (!normPort) continue;
+
+      const key = `${normPort}|${callDate}`;
+      const occ = (occurrenceCounters.get(key) ?? 0) + 1;
+      occurrenceCounters.set(key, occ);
+
+      const arrivalTime = parseStrictClockHhMm(day.arrivalTime);
+      const departureTime = parseStrictClockHhMm(day.departureTime);
+      const explicitAllAboard = parseStrictClockHhMm(day.allAboardTime);
+      const isModeled = day.allAboardSource === "modeled";
+
+      out.push({
+        sailingId: String(s.sailingId || returnedPhysicalId),
+        sailingAliases: [returnedPhysicalId],
+        stopId: occ > 1 ? `stop:${normPort}:${callDate}:${occ}` : `stop:${normPort}:${callDate}`,
+        shipName: String(s.shipName || shipSlug),
+        shipSlug,
+        portSlug: normPort,
+        callDate,
+        arrivalTime,
+        departureTime,
+        timeBasis: "local_port_time",
+        publishedAllAboardTime: null,
+        publishedAllAboardSource: null,
+        modeledAllAboardTime: isModeled ? explicitAllAboard : null,
+        modelRule: isModeled && explicitAllAboard ? "departure_minus_30" : null,
+        returnPoint: null,
+        scheduleSource: {
+          url: cpRecordUrl,
+          kind: "shared_sailing_record",
+          checkedAt,
+          ...(s.provenance?.recordId ? { recordId: s.provenance.recordId } : {}),
+          ...(s.provenance?.sourceUrl ? { upstreamUrl: s.provenance.sourceUrl } : {}),
+        },
+        status: arrivalTime && departureTime ? "partial" : "unverified",
+      });
+    }
+
+    return out.length > 0 ? out : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function resolveCruisePromenadeSailingContextAsync(
+  rawParams: QueryParamBag | null | undefined,
+  options?: {
+    pagePortSlug?: string | null;
+    scheduledPortCallsOverride?: ReadonlyArray<PortClockRecord & { stopId?: string }>;
+    fetchImpl?: typeof fetch;
+  },
+): Promise<{
+  resolution: CruisePromenadeSailingContextResolution;
+  verifiedPortCallsOverride: Array<PortClockRecord & { stopId?: string }> | null;
+}> {
+  const localResolution = resolveCruisePromenadeSailingContext(rawParams, options);
+  if (
+    options?.scheduledPortCallsOverride ||
+    localResolution.status !== "unavailable" ||
+    localResolution.reason !== "sailing_not_found"
+  ) {
+    return {
+      resolution: localResolution,
+      verifiedPortCallsOverride: options?.scheduledPortCallsOverride
+        ? [...options.scheduledPortCallsOverride]
+        : null,
+    };
+  }
+
+  const rawSailingId = cleanQueryBagText(
+    readQueryBagParam(rawParams, "sailing") ||
+      readQueryBagParam(rawParams, "sailingId") ||
+      readQueryBagParam(rawParams, "sailing_id"),
+    120,
+  );
+  if (!rawSailingId || !CP_CANONICAL_SAILING_ID_RE.test(rawSailingId)) {
+    return { resolution: localResolution, verifiedPortCallsOverride: null };
+  }
+
+  const returnOrigin = cleanQueryBagText(readQueryBagParam(rawParams, "return_origin"), 120);
+  const remoteCalls = await fetchVerifiedCruisePromenadeSailingPortCalls({
+    canonicalSailingId: rawSailingId,
+    returnOrigin,
+    fetchImpl: options?.fetchImpl,
+  });
+  if (!remoteCalls) {
+    return { resolution: localResolution, verifiedPortCallsOverride: null };
+  }
+
+  const remoteResolution = resolveCruisePromenadeSailingContext(rawParams, {
+    pagePortSlug: options?.pagePortSlug,
+    scheduledPortCallsOverride: remoteCalls,
+  });
+  return {
+    resolution: remoteResolution,
+    verifiedPortCallsOverride: remoteCalls,
+  };
+}
+
+export function buildCruisePromenadeStopChoiceHref(
+  pathname: string,
+  summary: {
+    canonicalSailingId: string;
+    shipName: string;
+    embarkationDate: string | null;
+    portSlug: string;
+    partySize: number;
+  },
+  candidate: CruisePromenadeStopCandidate,
+  extras?: {
+    stage?: string | null;
+    shareCode?: string | null;
+    journeyId?: string | null;
+    returnOrigin?: string | null;
+    qaTest?: boolean;
+  },
+): string {
+  const params = new URLSearchParams();
+  params.set("source", "cruisepromenade");
+  params.set("sailing", summary.canonicalSailingId);
+  params.set("ship", summary.shipName);
+  if (summary.embarkationDate) params.set("sailing_date", summary.embarkationDate);
+  params.set("port", candidate.portSlug);
+  params.set("port_date", candidate.portDate);
+  params.set("stop_id", candidate.stopId);
+  if (candidate.arrivalTime) params.set("shipArrival", candidate.arrivalTime);
+  if (candidate.departureTime) params.set("shipDeparture", candidate.departureTime);
+  if (candidate.publishedAllAboardTime) params.set("allAboard", candidate.publishedAllAboardTime);
+  params.set("partySize", String(summary.partySize));
+  if (extras?.stage) params.set("stage", extras.stage);
+  if (extras?.shareCode) params.set("shareCode", extras.shareCode);
+  if (extras?.journeyId) params.set("journey_id", extras.journeyId);
+  if (extras?.returnOrigin) params.set("return_origin", extras.returnOrigin);
+  if (extras?.qaTest) params.set("qa_test", "1");
+  return `${pathname}?${params.toString()}`;
+}
+
+/**
+ * Produces sanitized searchParams for embedded port-day planners (such as JuneauPortDayPlanner).
+ * Active CP context passes only verified fields; unavailable/ambiguous CP handoffs return
+ * `{ cp_context_blocked: "1" }` so no stale or arbitrary query values can leak into any module.
+ */
+export function buildSafePlannerSearchParamsFromCpContext(
+  resolution: CruisePromenadeSailingContextResolution,
+  rawQuery?: Record<string, string | string[] | undefined>,
+): Record<string, string | string[] | undefined> {
+  if (resolution.status === "active") {
+    const ctx = resolution.context;
+    const safe: Record<string, string> = {
+      source: "cruisepromenade",
+      cp_validated: "1",
+      sailing: ctx.canonicalSailingId,
+      ship: ctx.shipName,
+      port: ctx.portSlug,
+      port_date: ctx.portDate,
+      date: ctx.portDate,
+      stop_id: ctx.stopId,
+      partySize: String(ctx.partySize),
+      allAboardSource: ctx.allAboardSource,
+    };
+    if (ctx.embarkationDate) safe.sailing_date = ctx.embarkationDate;
+    if (ctx.shipArrivalTime) {
+      safe.shipArrival = ctx.shipArrivalTime;
+      safe.arrive = ctx.shipArrivalTime;
+    }
+    if (ctx.shipDepartureTime) safe.shipDeparture = ctx.shipDepartureTime;
+    if (ctx.allAboardTime) safe.allAboard = ctx.allAboardTime;
+    return safe;
+  }
+  if (resolution.status === "unavailable" || resolution.status === "ambiguous_stop") {
+    return { cp_context_blocked: "1" };
+  }
+  return rawQuery ?? {};
+}
 
 export const JUNEAU_COORDINATE = { lat: 58.3019, lng: -134.4197 } as const;
 export const JUNEAU_NOAA_STATION_ID = "9452210";
@@ -98,6 +1088,19 @@ export interface CompactTripRecheckCardModel {
   timeFitStatus?: string;
   operatingStatusNote?: string;
   seatAvailabilityNote?: string;
+  sailingSummary?: {
+    sailingId?: string | null;
+    stopId?: string | null;
+    shipName?: string | null;
+    embarkationDate?: string | null;
+    portDate?: string | null;
+    arrivalTime?: string | null;
+    departureTime?: string | null;
+    allAboardTime?: string | null;
+    allAboardConfirmed?: boolean;
+    allAboardSource?: CruisePromenadeAllAboardSource | null;
+    partySize?: number | null;
+  };
 }
 
 export type SharedTripRecheckCardModel = CompactTripRecheckCardModel;
@@ -202,10 +1205,15 @@ export interface UnifiedJuneauTripRecheckResult {
   calculationEngine: "evaluateJuneauPortDayScenario";
   input: {
     ship: string;
+    sailingId: string | null;
+    stopId: string | null;
+    embarkationDate: string | null;
     date: string;
     arrivalTime: string;
+    departureTime: string | null;
     allAboardTime: string;
     allAboardConfirmed: boolean;
+    allAboardSource: CruisePromenadeAllAboardSource | null;
     berthCode: JuneauBerthCode;
     engineDock: JuneauArrivalDock;
     configuredReturnBufferMinutes: number;
@@ -564,10 +1572,15 @@ const OPTION_METADATA_MAP: Record<
 
 export interface EvaluateUnifiedJuneauInput {
   ship?: string;
+  sailingId?: string | null;
+  stopId?: string | null;
+  embarkationDate?: string | null;
   date?: string;
   arrivalTime?: string;
+  departureTime?: string | null;
   claaScheduledArrivalTime?: string;
   allAboardTime?: string | null;
+  allAboardSource?: CruisePromenadeAllAboardSource | null;
   berth?: JuneauBerthCode | JuneauArrivalDock | string;
   berthCode?: JuneauBerthCode | JuneauArrivalDock | string;
   returnBufferMinutes?: number | null;
@@ -591,12 +1604,21 @@ export interface EvaluateUnifiedJuneauInput {
 export function evaluateUnifiedJuneauTripRecheckSync(
   raw: EvaluateUnifiedJuneauInput = {},
 ): UnifiedJuneauTripRecheckResult {
-  const ship = (raw.ship || "Royal Princess").trim();
-  const matchedClaa = CLAA_JUNEAU_PORT_SCHEDULE.find(
-    (entry) =>
-      entry.scheduleId.toLowerCase() === ship.toLowerCase() ||
-      entry.shipName.toLowerCase() === ship.toLowerCase(),
-  );
+  const ship = raw.ship !== undefined ? raw.ship.trim() : "Royal Princess";
+  const sailingId = raw.sailingId ? raw.sailingId.trim() : null;
+  const stopId = raw.stopId ? raw.stopId.trim() : null;
+  const embarkationDate =
+    raw.embarkationDate && isValidIsoCalendarDate(raw.embarkationDate)
+      ? raw.embarkationDate.trim()
+      : null;
+  const matchedClaa =
+    ship && !sailingId
+      ? CLAA_JUNEAU_PORT_SCHEDULE.find(
+          (entry) =>
+            entry.scheduleId.toLowerCase() === ship.toLowerCase() ||
+            entry.shipName.toLowerCase() === ship.toLowerCase(),
+        )
+      : undefined;
 
   const date =
     raw.date && /^\d{4}-\d{2}-\d{2}$/.test(raw.date.trim())
@@ -604,18 +1626,24 @@ export function evaluateUnifiedJuneauTripRecheckSync(
       : matchedClaa?.serviceDate || "2027-07-15";
 
   const arrivalTime =
-    raw.arrivalTime && /^\d{1,2}:\d{2}$/.test(raw.arrivalTime.trim())
-      ? raw.arrivalTime.trim()
-      : matchedClaa?.claaArrivalLocal || "08:00";
+    parseStrictClockHhMm(raw.arrivalTime) ||
+    matchedClaa?.claaArrivalLocal ||
+    "08:00";
+
+  const departureTime =
+    parseStrictClockHhMm(raw.departureTime) ||
+    (!sailingId && matchedClaa?.claaDepartureLocal ? matchedClaa.claaDepartureLocal : null);
 
   const rawAllAboard =
     raw.allAboardTime !== undefined
-      ? (raw.allAboardTime || "").trim()
+      ? parseStrictClockHhMm(raw.allAboardTime) || ""
       : matchedClaa
         ? matchedClaa.confirmedAllAboardLocal || ""
         : "16:30";
 
   const allAboardConfirmed = /^\d{1,2}:\d{2}$/.test(rawAllAboard);
+  const allAboardSource: CruisePromenadeAllAboardSource | null =
+    raw.allAboardSource ?? (allAboardConfirmed ? null : "unconfirmed");
   const effectiveAllAboardForMath = allAboardConfirmed ? rawAllAboard : "16:30";
 
   const berthMapping = mapBerthCodeToEngineDock(
@@ -826,9 +1854,13 @@ export function evaluateUnifiedJuneauTripRecheckSync(
       const qs = new URLSearchParams();
       qs.set("date", date);
       qs.set("party_size", String(partySize));
-      qs.set("ship", ship);
+      if (ship) qs.set("ship", ship);
+      if (sailingId) qs.set("sailing", sailingId);
+      if (embarkationDate) qs.set("sailing_date", embarkationDate);
+      if (stopId) qs.set("stop_id", stopId);
       qs.set("berth", berthMapping.berthCode);
       qs.set("claa_arrival", arrivalTime);
+      if (departureTime) qs.set("shipDeparture", departureTime);
       if (allAboardConfirmed) {
         qs.set("all_aboard", rawAllAboard);
       }
@@ -859,10 +1891,14 @@ export function evaluateUnifiedJuneauTripRecheckSync(
       const fitOptionsQs = new URLSearchParams();
       fitOptionsQs.set("date", date);
       fitOptionsQs.set("party_size", String(partySize));
-      fitOptionsQs.set("ship", ship);
+      if (ship) fitOptionsQs.set("ship", ship);
+      if (sailingId) fitOptionsQs.set("sailing", sailingId);
+      if (embarkationDate) fitOptionsQs.set("sailing_date", embarkationDate);
+      if (stopId) fitOptionsQs.set("stop_id", stopId);
       fitOptionsQs.set("berth", berthMapping.berthCode);
       fitOptionsQs.set("arrival", arrivalTime);
       fitOptionsQs.set("claa_arrival", arrivalTime);
+      if (departureTime) fitOptionsQs.set("shipDeparture", departureTime);
       if (allAboardConfirmed) {
         fitOptionsQs.set("all_aboard", rawAllAboard);
       }
@@ -900,7 +1936,7 @@ export function evaluateUnifiedJuneauTripRecheckSync(
       const directUrl = new URL(meta.directPath);
       directUrl.searchParams.set("date", date);
       directUrl.searchParams.set("party_size", String(partySize));
-      directUrl.searchParams.set("ship", ship);
+      if (ship) directUrl.searchParams.set("ship", ship);
       directUrl.searchParams.set("berth", berthMapping.berthCode);
       directUrl.searchParams.set("time_window", timeWindowParam);
 
@@ -1101,11 +2137,13 @@ export function evaluateUnifiedJuneauTripRecheckSync(
     }
   }
 
+  const shipLabelForText = ship || "Juneau cruise call";
+  const departureSegment = departureTime ? `, Departure ${departureTime} AKDT` : "";
   const whatChanged = flightCanceled
-    ? `Flight Canceled Backup Mode on ${date} (${ship}, ${arrivalTime}–${allAboardConfirmed ? rawAllAboard : "Unconfirmed"} AKDT, Berth ${berthMapping.berthCode}, ${configuredReturnBufferMinutes}m return buffer).`
+    ? `Flight Canceled Backup Mode on ${date} (${shipLabelForText}, ${arrivalTime}–${allAboardConfirmed ? rawAllAboard : "Unconfirmed"} AKDT${departureSegment}, Berth ${berthMapping.berthCode}, ${configuredReturnBufferMinutes}m return buffer).`
     : !allAboardConfirmed || berthMapping.berthCode === "UNKNOWN"
-      ? `Port call on ${date} (${ship}, Arrival ${arrivalTime} AKDT, All-Aboard ${allAboardConfirmed ? rawAllAboard : "Unconfirmed"}, Berth ${berthMapping.berthCode}) — Confirm ship timing.`
-      : `Port window on ${date} (${ship}): ${arrivalTime}–${rawAllAboard} AKDT (${((totalPortWindowMinutes || 0) / 60).toFixed(1)} hrs total) at Berth ${berthMapping.berthCode} with ${configuredReturnBufferMinutes}m return buffer.${simulateNoaaTimeout ? " (NOAA tide feed timed out — time-fit math unaffected.)" : ""}`;
+      ? `Port call on ${date} (${shipLabelForText}, Arrival ${arrivalTime} AKDT${departureSegment}, All-Aboard ${allAboardConfirmed ? rawAllAboard : "Unconfirmed"}, Berth ${berthMapping.berthCode}) — Confirm ship timing.`
+      : `Port window on ${date} (${shipLabelForText}): ${arrivalTime}–${rawAllAboard} AKDT${departureSegment} (${((totalPortWindowMinutes || 0) / 60).toFixed(1)} hrs total) at Berth ${berthMapping.berthCode} with ${configuredReturnBufferMinutes}m return buffer.${simulateNoaaTimeout ? " (NOAA tide feed timed out — time-fit math unaffected.)" : ""}`;
 
   const whatStillFits =
     !allAboardConfirmed || berthMapping.berthCode === "UNKNOWN"
@@ -1126,7 +2164,7 @@ export function evaluateUnifiedJuneauTripRecheckSync(
 
   const primaryNextActionHref =
     topOption?.handoffHref ||
-    `/go/dcc-to-juneau-flight-deck?date=${encodeURIComponent(date)}&party_size=${partySize}&ship=${encodeURIComponent(ship)}&berth=${berthMapping.berthCode}&claa_arrival=${encodeURIComponent(arrivalTime)}&interest=${primaryInterest}&low_bw=1`;
+    `/go/dcc-to-juneau-flight-deck?date=${encodeURIComponent(date)}&party_size=${partySize}${ship ? `&ship=${encodeURIComponent(ship)}` : ""}&berth=${berthMapping.berthCode}&claa_arrival=${encodeURIComponent(arrivalTime)}&interest=${primaryInterest}&low_bw=1`;
 
   const primaryNextActionLabel = flightCanceled
     ? "Open Surface Whale & Mendenhall Backup on Juneau Flight Deck →"
@@ -1138,15 +2176,37 @@ export function evaluateUnifiedJuneauTripRecheckSync(
 
   const nextStep = `${primaryNextActionLabel.replace(" →", "")} (carries date ${date}, party of ${partySize}, berth ${berthMapping.berthCode}, and ${timeWindowParam} window).`;
 
+  const replanQs = new URLSearchParams();
+  if (ship) replanQs.set("ship", ship);
+  if (sailingId) replanQs.set("sailing", sailingId);
+  if (embarkationDate) replanQs.set("sailing_date", embarkationDate);
+  if (stopId) replanQs.set("stop_id", stopId);
+  replanQs.set("date", date);
+  replanQs.set("arrival", arrivalTime);
+  if (departureTime) replanQs.set("shipDeparture", departureTime);
+  replanQs.set("all_aboard", rawAllAboard);
+  replanQs.set("berth", berthMapping.berthCode);
+  replanQs.set("party_size", String(partySize));
+  if (flightCanceled) replanQs.set("flight_canceled", "1");
+
+  const hasExplicitSailingSummary = Boolean(
+    sailingId || embarkationDate || departureTime || stopId || raw.ship !== undefined,
+  );
+
   return {
     evaluatedAt: raw.checkedAtIso || underlyingEngineEvaluation.evaluatedAt,
     calculationEngine: "evaluateJuneauPortDayScenario",
     input: {
       ship,
+      sailingId,
+      stopId,
+      embarkationDate,
       date,
       arrivalTime,
+      departureTime,
       allAboardTime: rawAllAboard,
       allAboardConfirmed,
+      allAboardSource,
       berthCode: berthMapping.berthCode,
       engineDock: berthMapping.engineDock,
       configuredReturnBufferMinutes,
@@ -1170,7 +2230,24 @@ export function evaluateUnifiedJuneauTripRecheckSync(
       primaryNextActionLabel,
       primaryNextActionHref,
       secondaryNextActionLabel: "Open Ultra-Light Ship Wi-Fi View (/juneau/replan)",
-      secondaryNextActionHref: `/juneau/replan?ship=${encodeURIComponent(ship)}&date=${encodeURIComponent(date)}&arrival=${encodeURIComponent(arrivalTime)}&all_aboard=${encodeURIComponent(rawAllAboard)}&berth=${encodeURIComponent(berthMapping.berthCode)}&party_size=${partySize}${flightCanceled ? "&flight_canceled=1" : ""}`,
+      secondaryNextActionHref: `/juneau/replan?${replanQs.toString()}`,
+      ...(hasExplicitSailingSummary
+        ? {
+            sailingSummary: {
+              sailingId,
+              stopId,
+              shipName: ship || null,
+              embarkationDate,
+              portDate: date,
+              arrivalTime,
+              departureTime,
+              allAboardTime: allAboardConfirmed ? rawAllAboard : null,
+              allAboardConfirmed,
+              allAboardSource,
+              partySize,
+            },
+          }
+        : {}),
     },
     topRecommendedOptionId: topOption?.optionId || null,
     topRemainingMinutesAfterBuffer:
