@@ -249,6 +249,30 @@ export default async function ColoradoTransportationPage() {
               >
                 14–46 Pax Group Party Buses (PartyBusYa) →
               </a>
+              <a
+                href="/go/dcc-to-shuttleya?corridor=denver-airport-to-breckenridge&dcc_corridor_id=dcc%3Acorridor%3Adenver-airport-to-breckenridge&dcc_place_id=dcc%3Aairport%3Aden&source_page=%2Ftransportation%2Fcolorado"
+                data-testid="dcc-authority-to-shuttleya-breck"
+                data-dcc-next-step="shuttleya"
+                className="rounded-xl border border-emerald-300/40 bg-black/35 px-4 py-2.5 text-xs font-bold uppercase tracking-wider text-emerald-200 hover:bg-white/10 transition"
+              >
+                Compare Shared vs. Private DEN ↔ Breck (ShuttleYa) →
+              </a>
+              <a
+                href="/go/dcc-to-shuttleya?corridor=denver-airport-to-vail&dcc_corridor_id=dcc%3Acorridor%3Adenver-airport-to-vail&dcc_place_id=dcc%3Aairport%3Aden&source_page=%2Ftransportation%2Fcolorado"
+                data-testid="dcc-authority-to-shuttleya-vail"
+                data-dcc-next-step="shuttleya"
+                className="rounded-xl border border-emerald-300/30 bg-black/35 px-4 py-2.5 text-xs font-bold uppercase tracking-wider text-emerald-100 hover:bg-white/10 transition"
+              >
+                DEN ↔ Vail Corridor (ShuttleYa) →
+              </a>
+              <a
+                href="/go/dcc-to-limousineya?airport=DEN&city=Denver&state=CO&dcc_place_id=dcc%3Aairport%3Aden&source_page=%2Ftransportation%2Fcolorado"
+                data-testid="dcc-authority-to-limousineya-from-colorado"
+                data-dcc-next-step="limousineya"
+                className="rounded-xl border border-cyan-300/30 bg-black/35 px-4 py-2.5 text-xs font-bold uppercase tracking-wider text-cyan-100 hover:bg-white/10 transition"
+              >
+                Chauffeured Limos &amp; Sprinters (LimousineYa) →
+              </a>
             </div>
           </div>
         </section>

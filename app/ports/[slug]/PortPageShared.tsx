@@ -462,7 +462,13 @@ export async function renderPortPage(
         </div>
       </Suspense>
       <PortAuthorityTemplate port={port} config={config} />
-      {port.slug === "whittier" || port.slug === "seward" ? (
+      {port.slug === "whittier" ||
+      port.slug === "seward" ||
+      port.slug === "portmiami" ||
+      port.slug === "miami" ||
+      port.slug === "seattle" ||
+      port.slug === "galveston" ||
+      port.slug === "port-everglades" ? (
         <section className="max-w-6xl mx-auto px-6 pt-6">
           <div className="rounded-2xl border border-emerald-500/35 bg-slate-900/90 p-5 shadow-lg">
             <div className="flex flex-wrap items-center justify-between gap-4">
@@ -473,35 +479,110 @@ export async function renderPortPage(
                 <h2 className="mt-1 text-lg font-bold text-white">
                   {port.slug === "whittier"
                     ? "Compare verified Whittier ↔ Anchorage cruise shuttles and private transfers"
-                    : "Compare verified Seward → Anchorage cruise shuttles and private transfers"}
+                    : port.slug === "seward"
+                      ? "Compare verified Seward ↔ Anchorage cruise shuttles and private transfers"
+                      : port.slug === "portmiami" || port.slug === "miami"
+                        ? "Compare verified MIA & FLL ↔ PortMiami cruise shuttles and private transfers"
+                        : port.slug === "seattle"
+                          ? "Compare verified Sea-Tac (SEA) ↔ Pier 66 & Pier 91 cruise transfers"
+                          : port.slug === "galveston"
+                            ? "Compare verified Houston Hobby (HOU) & Bush (IAH) ↔ Galveston cruise transfers"
+                            : "Compare verified FLL ↔ Port Everglades cruise transfers"}
                 </h2>
                 <p className="mt-1 text-xs sm:text-sm text-slate-300">
                   {port.slug === "whittier"
                     ? "Compare per-seat scheduled cruise motorcoaches against 24/7 private SUVs, Sprinters, and coaches—with terminal dock notes (West Camp Rd vs. Glacier Creek), Anton Anderson Tunnel timing, luggage rules, and direct operator booking handoffs."
-                    : "Compare scheduled Seward Highway express cruise shuttles against 24/7 private door-to-door transfers to Ted Stevens Anchorage Airport (ANC) and Anchorage hotels, then book directly with the operating carrier."}
+                    : port.slug === "seward"
+                      ? "Compare scheduled Seward Highway express cruise shuttles against 24/7 private door-to-door transfers to Ted Stevens Anchorage Airport (ANC) and Anchorage hotels, then book directly with the operating carrier."
+                      : "Compare verified per-seat shared shuttles and private vehicle transfers side by side by terminal pickup rules, luggage allowance, cancellation policy, and direct operator booking path—never ranked by commission."}
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-2.5">
-                <a
-                  href={
-                    port.slug === "whittier"
-                      ? "https://shuttleya.com/routes/whittier-to-anchorage?utm_source=dcc&utm_medium=referral&utm_campaign=port_guide&utm_content=ports-whittier"
-                      : "https://shuttleya.com/routes/seward-to-anchorage?utm_source=dcc&utm_medium=referral&utm_campaign=port_guide&utm_content=ports-seward"
-                  }
-                  className="rounded-xl bg-emerald-500 px-4 py-2.5 text-xs font-bold text-slate-950 hover:bg-emerald-400 transition"
-                >
-                  {port.slug === "whittier"
-                    ? "Compare Whittier → Anchorage Rides on ShuttleYa ↗"
-                    : "Compare Seward → Anchorage Rides on ShuttleYa ↗"}
-                </a>
                 {port.slug === "whittier" ? (
+                  <>
+                    <a
+                      href="/go/dcc-to-shuttleya?corridor=whittier-to-anchorage&dcc_corridor_id=dcc%3Acorridor%3Awhittier-to-anchorage&dcc_place_id=dcc%3Aport%3Aus-whittier%3A0001&port=whittier&source_page=%2Fports%2Fwhittier"
+                      data-dcc-next-step="shuttleya"
+                      className="rounded-xl bg-emerald-500 px-4 py-2.5 text-xs font-bold text-slate-950 hover:bg-emerald-400 transition"
+                    >
+                      Compare Whittier → Anchorage Rides on ShuttleYa →
+                    </a>
+                    <a
+                      href="/go/dcc-to-shuttleya?corridor=anchorage-to-whittier&dcc_corridor_id=dcc%3Acorridor%3Aanchorage-to-whittier&dcc_place_id=dcc%3Aport%3Aus-whittier%3A0001&port=whittier&source_page=%2Fports%2Fwhittier"
+                      data-dcc-next-step="shuttleya"
+                      className="rounded-xl border border-cyan-500/40 bg-cyan-950/50 px-4 py-2.5 text-xs font-bold text-cyan-200 hover:bg-cyan-900/60 transition"
+                    >
+                      Anchorage → Whittier Embarkation →
+                    </a>
+                  </>
+                ) : port.slug === "seward" ? (
+                  <>
+                    <a
+                      href="/go/dcc-to-shuttleya?corridor=seward-to-anchorage&dcc_corridor_id=dcc%3Acorridor%3Aseward-to-anchorage&dcc_place_id=dcc%3Aport%3Aus-seward%3A0001&port=seward&source_page=%2Fports%2Fseward"
+                      data-dcc-next-step="shuttleya"
+                      className="rounded-xl bg-emerald-500 px-4 py-2.5 text-xs font-bold text-slate-950 hover:bg-emerald-400 transition"
+                    >
+                      Compare Seward → Anchorage Rides on ShuttleYa →
+                    </a>
+                    <a
+                      href="/go/dcc-to-shuttleya?corridor=anchorage-to-seward&dcc_corridor_id=dcc%3Acorridor%3Aanchorage-to-seward&dcc_place_id=dcc%3Aport%3Aus-seward%3A0001&port=seward&source_page=%2Fports%2Fseward"
+                      data-dcc-next-step="shuttleya"
+                      className="rounded-xl border border-cyan-500/40 bg-cyan-950/50 px-4 py-2.5 text-xs font-bold text-cyan-200 hover:bg-cyan-900/60 transition"
+                    >
+                      Anchorage → Seward Embarkation →
+                    </a>
+                  </>
+                ) : port.slug === "portmiami" || port.slug === "miami" ? (
+                  <>
+                    <a
+                      href={`/go/dcc-to-shuttleya?corridor=miami-airport-to-portmiami&dcc_corridor_id=dcc%3Acorridor%3Amiami-airport-to-portmiami&dcc_place_id=dcc%3Aport%3Aus-portmiami%3A0001&port=${encodeURIComponent(port.slug)}&source_page=${encodeURIComponent(`/ports/${port.slug}`)}`}
+                      data-dcc-next-step="shuttleya"
+                      className="rounded-xl bg-emerald-500 px-4 py-2.5 text-xs font-bold text-slate-950 hover:bg-emerald-400 transition"
+                    >
+                      MIA ↔ PortMiami Transfers on ShuttleYa →
+                    </a>
+                    <a
+                      href={`/go/dcc-to-shuttleya?corridor=fort-lauderdale-airport-to-portmiami&dcc_corridor_id=dcc%3Acorridor%3Afort-lauderdale-airport-to-portmiami&dcc_place_id=dcc%3Aport%3Aus-portmiami%3A0001&port=${encodeURIComponent(port.slug)}&source_page=${encodeURIComponent(`/ports/${port.slug}`)}`}
+                      data-dcc-next-step="shuttleya"
+                      className="rounded-xl border border-cyan-500/40 bg-cyan-950/50 px-4 py-2.5 text-xs font-bold text-cyan-200 hover:bg-cyan-900/60 transition"
+                    >
+                      FLL ↔ PortMiami Shuttles →
+                    </a>
+                  </>
+                ) : port.slug === "seattle" ? (
                   <a
-                    href="https://shuttleya.com/routes/anchorage-to-whittier?utm_source=dcc&utm_medium=referral&utm_campaign=port_guide&utm_content=ports-whittier-embarkation"
-                    className="rounded-xl border border-cyan-500/40 bg-cyan-950/50 px-4 py-2.5 text-xs font-bold text-cyan-200 hover:bg-cyan-900/60 transition"
+                    href="/go/dcc-to-shuttleya?corridor=seattle-airport-to-cruise-port&dcc_corridor_id=dcc%3Acorridor%3Aseattle-airport-to-cruise-port&dcc_place_id=dcc%3Aport%3Aus-seattle%3A0001&port=seattle&source_page=%2Fports%2Fseattle"
+                    data-dcc-next-step="shuttleya"
+                    className="rounded-xl bg-emerald-500 px-4 py-2.5 text-xs font-bold text-slate-950 hover:bg-emerald-400 transition"
                   >
-                    Anchorage → Whittier Embarkation ↗
+                    Compare SEA ↔ Seattle Cruise Port on ShuttleYa →
                   </a>
-                ) : null}
+                ) : port.slug === "galveston" ? (
+                  <>
+                    <a
+                      href="/go/dcc-to-shuttleya?corridor=houston-hobby-to-galveston-port&dcc_corridor_id=dcc%3Acorridor%3Ahouston-hobby-to-galveston-port&dcc_place_id=dcc%3Aport%3Aus-galveston%3A0001&port=galveston&source_page=%2Fports%2Fgalveston"
+                      data-dcc-next-step="shuttleya"
+                      className="rounded-xl bg-emerald-500 px-4 py-2.5 text-xs font-bold text-slate-950 hover:bg-emerald-400 transition"
+                    >
+                      HOU ↔ Galveston Cruise Transfers →
+                    </a>
+                    <a
+                      href="/go/dcc-to-shuttleya?corridor=houston-iah-to-galveston-port&dcc_corridor_id=dcc%3Acorridor%3Ahouston-iah-to-galveston-port&dcc_place_id=dcc%3Aport%3Aus-galveston%3A0001&port=galveston&source_page=%2Fports%2Fgalveston"
+                      data-dcc-next-step="shuttleya"
+                      className="rounded-xl border border-cyan-500/40 bg-cyan-950/50 px-4 py-2.5 text-xs font-bold text-cyan-200 hover:bg-cyan-900/60 transition"
+                    >
+                      IAH ↔ Galveston Transfers →
+                    </a>
+                  </>
+                ) : (
+                  <a
+                    href="/go/dcc-to-shuttleya?corridor=fort-lauderdale-airport-to-port-everglades&dcc_corridor_id=dcc%3Acorridor%3Afort-lauderdale-airport-to-port-everglades&dcc_place_id=dcc%3Aport%3Aus-port-everglades%3A0001&port=port-everglades&source_page=%2Fports%2Fport-everglades"
+                    data-dcc-next-step="shuttleya"
+                    className="rounded-xl bg-emerald-500 px-4 py-2.5 text-xs font-bold text-slate-950 hover:bg-emerald-400 transition"
+                  >
+                    Compare FLL ↔ Port Everglades on ShuttleYa →
+                  </a>
+                )}
               </div>
             </div>
           </div>

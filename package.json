@@ -104,6 +104,7 @@
     "dcc:memory:build": "npm run dcc:memory:bootstrap && npm run dcc:memory:baseline && npm run dcc:memory:delta && npm run dcc:memory:promote && npm run dcc:memory:planetary",
     "dcc:memory:demo": "npm run dcc:memory:bootstrap && npm run dcc:memory:synth && npm run dcc:memory:baseline && npm run dcc:memory:delta && npm run dcc:memory:promote && npm run dcc:memory:planetary",
     "dcc:build": "npm run dcc:migrate:locations && npm run dcc:migrate:ports && npm run dcc:index && npm run dcc:derivatives && npm run dcc:validate && npm run dcc:graph:place",
+    "dcc:ya:catalog": "node scripts/dcc/build-ya-canonical-catalog.mjs",
     "dcc:env:check": "node scripts/dcc/env-check.mjs",
     "dcc:env:check:ci": "node scripts/dcc/env-check.mjs --structure-only",
     "dcc:live-city:validate": "tsx scripts/dcc/validate-live-city.ts",

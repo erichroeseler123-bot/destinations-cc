@@ -632,6 +632,18 @@ export function resolveCanonicalAnalyticsSite(rawSiteOrHost?: string | null): {
       const dcc = SITE_ALIAS_LOOKUP.get("destinationcommandcenter")!;
       return { siteId: dcc.siteId, entry: dcc };
     }
+    if (prefix.startsWith("shuttleya") || prefix.startsWith("shuttle-ya")) {
+      const sy = SITE_ALIAS_LOOKUP.get("shuttleya")!;
+      return { siteId: sy.siteId, entry: sy };
+    }
+    if (prefix.startsWith("limousineya") || prefix.startsWith("limousine-ya")) {
+      const ly = SITE_ALIAS_LOOKUP.get("limousineya")!;
+      return { siteId: ly.siteId, entry: ly };
+    }
+    if (prefix.startsWith("partybusya") || prefix.startsWith("party-bus-ya")) {
+      const pby = SITE_ALIAS_LOOKUP.get("partybusya")!;
+      return { siteId: pby.siteId, entry: pby };
+    }
   }
 
   return { siteId: "unregistered_or_legacy", entry: null };
@@ -875,6 +887,7 @@ export const AnalyticsIngestEventSchema = z.object({
     .enum([
       "confirmed_paid",
       "confirmed_unpaid",
+      "inquiry_confirmed",
       "fulfilled",
       "cancelled",
       "refunded",

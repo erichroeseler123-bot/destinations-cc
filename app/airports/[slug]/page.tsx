@@ -223,6 +223,56 @@ export default async function AirportPage({
         </div>
       </section>
 
+      {["DEN", "MIA", "FLL", "SEA", "HOU", "IAH", "ANC"].includes(airport.iata) ? (
+        <section className="rounded-2xl border border-emerald-400/25 bg-emerald-500/[0.06] p-6">
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div className="max-w-3xl">
+              <p className="text-xs font-black uppercase tracking-[0.2em] text-emerald-200">
+                Point-to-Point Airport, Port &amp; Mountain Corridors · ShuttleYa
+              </p>
+              <h2 className="mt-1.5 text-xl font-bold text-white">
+                Compare per-seat shared shuttles vs. private transfers from {airport.iata}
+              </h2>
+              <p className="mt-2 text-sm leading-6 text-zinc-300">
+                Compare source-checked shared shuttles and private vehicle transfers serving {airport.name} ({airport.iata}) side by side—including baggage rules, terminal staging doors, cancellation cutoffs, and direct non-commission or partner operator links.
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-2.5">
+              <a
+                href={`/go/dcc-to-shuttleya?airport=${encodeURIComponent(airport.iata)}&dcc_place_id=${encodeURIComponent(`dcc:airport:${airport.iata.toLowerCase()}`)}&corridor=${encodeURIComponent(
+                  airport.iata === "DEN"
+                    ? "denver-airport-to-breckenridge"
+                    : airport.iata === "MIA"
+                      ? "miami-airport-to-portmiami"
+                      : airport.iata === "FLL"
+                        ? "fort-lauderdale-airport-to-portmiami"
+                        : airport.iata === "SEA"
+                          ? "seattle-airport-to-cruise-port"
+                          : airport.iata === "HOU"
+                            ? "houston-hobby-to-galveston-port"
+                            : airport.iata === "IAH"
+                              ? "houston-iah-to-galveston-port"
+                              : "anchorage-to-whittier",
+                )}&source_page=${encodeURIComponent(`/airports/${airport.slug}`)}`}
+                data-dcc-next-step="shuttleya"
+                className="rounded-xl bg-emerald-400 px-4 py-3 text-xs font-black uppercase tracking-wider text-zinc-950 hover:bg-emerald-300 transition"
+              >
+                Compare {airport.iata} Corridors on ShuttleYa →
+              </a>
+              {airport.iata === "DEN" ? (
+                <a
+                  href={`/go/dcc-to-partybusya?destination=Colorado&state=CO&party_size=16&dcc_place_id=dcc%3Aairport%3Aden&source_page=${encodeURIComponent(`/airports/${airport.slug}`)}`}
+                  data-dcc-next-step="partybusya"
+                  className="rounded-xl border border-amber-300/35 bg-black/30 px-4 py-3 text-xs font-bold uppercase tracking-wider text-amber-100 hover:bg-white/10 transition"
+                >
+                  14+ Pax Group Charters (PartyBusYa) →
+                </a>
+              ) : null}
+            </div>
+          </div>
+        </section>
+      ) : null}
+
       <section className="rounded-2xl border border-amber-300/25 bg-amber-400/[0.06] p-6">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="max-w-3xl">
