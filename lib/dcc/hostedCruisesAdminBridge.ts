@@ -351,7 +351,7 @@ export async function fetchHostedCruisesAdminSnapshotFromCp(options: {
       method: "GET",
       headers,
       cache: "no-store",
-      signal: AbortSignal.timeout(8000),
+      signal: AbortSignal.timeout(15000),
     });
     const payload = (await res.json().catch(() => null)) as Record<
       string,
