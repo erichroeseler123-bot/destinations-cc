@@ -27,7 +27,7 @@ export default async function HostedCruisesAdminPage({
 
   const resolvedParams = await searchParams;
   const initialBridge = await fetchHostedCruisesAdminSnapshotFromCp({
-    probeResend: true,
+    probeResend: false,
     cpBaseUrlOverride: resolvedParams.cpTarget || null,
     rollcallBaseUrlOverride: resolvedParams.rcTarget || null,
   });
