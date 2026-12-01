@@ -423,6 +423,7 @@ export default function AnalyticsDashboardClient({
                 >
                   <option value="all">All Registered Properties</option>
                   <option value="cruisepromenade">Cruise Promenade (CP)</option>
+                  <option value="resortpromenade">Resort Promenade (RP)</option>
                   <option value="lastfrontiershoreexcursions">
                     Last Frontier Shore Excursions (LFSE)
                   </option>
