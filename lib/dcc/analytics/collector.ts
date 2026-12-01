@@ -86,6 +86,7 @@ export function verifyCollectorServerAuth(headers: Headers): boolean {
   const secrets = [
     process.env.INTERNAL_API_SECRET?.trim(),
     process.env.DCC_CP_SERVICE_SECRET?.trim(),
+    process.env.DCC_RP_SERVICE_SECRET?.trim(),
     process.env.DCC_NETWORK_ATTRIBUTION_TOKEN?.trim(),
     process.env.DCC_ANALYTICS_COLLECTOR_SECRET?.trim(),
     process.env.DCC_ANALYTICS_INTERNAL_SECRET?.trim(),

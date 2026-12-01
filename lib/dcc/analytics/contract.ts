@@ -25,6 +25,7 @@ export type InstrumentationCoverageTier =
 export type CanonicalAnalyticsSiteId =
   | "destinationcommandcenter"
   | "cruisepromenade"
+  | "resortpromenade"
   | "lastfrontiershoreexcursions"
   | "juneauflightdeck"
   | "welcometoneworleanstours"
@@ -179,6 +180,21 @@ export const ANALYTICS_SITE_REGISTRY: readonly AnalyticsSiteRegistryEntry[] = [
     residency: "cruisepromenade (dedicated repo)",
     redirectAndSourceNotes: "v2 client + 10-stage server lifecycle + durable outbox; Nov 19 GSC export attached.",
     externalSourcesStatus: { ga4: "unavailable", gsc: "snapshot_attached_2026_11_19", vercelWebAnalytics: "unavailable" },
+    outcomeFeedMode: "click_level_only",
+  },
+  {
+    siteId: "resortpromenade",
+    displayName: "Resort Promenade",
+    canonicalDomain: "resortpromenade.com",
+    aliases: ["rp", "resort-promenade", "dcc:site:resort-promenade"],
+    commercialModel: "owned_planning_hub",
+    inActive12Portfolio: false,
+    instrumentationTier: "v2_end_to_end",
+    pageviewCollectionWired: true,
+    residency: "resort-promenade (dedicated repo)",
+    redirectAndSourceNotes:
+      "v2 ResortAnalyticsBridge + /api/telemetry proxy + server lifecycle & /go/* seller/network handoffs active; FareHarbor FHDN aktourcenter attribution confirmed.",
+    externalSourcesStatus: { ga4: "unavailable", gsc: "unavailable", vercelWebAnalytics: "unavailable" },
     outcomeFeedMode: "click_level_only",
   },
   {
@@ -597,7 +613,7 @@ export function resolveCanonicalAnalyticsSite(rawSiteOrHost?: string | null): {
   cleaned = cleaned
     .replace(/^https?:\/\//, "")
     .split("/")[0]!
-    .split(":")[0]!
+    .replace(/:\d+$/, "")
     .trim();
 
   const exact = SITE_ALIAS_LOOKUP.get(cleaned) || SITE_ALIAS_LOOKUP.get(cleaned.replace(/^www\./, ""));
@@ -611,6 +627,14 @@ export function resolveCanonicalAnalyticsSite(rawSiteOrHost?: string | null): {
     if (prefix.startsWith("cruisepromenade") || prefix.startsWith("cp-")) {
       const cp = SITE_ALIAS_LOOKUP.get("cruisepromenade")!;
       return { siteId: cp.siteId, entry: cp };
+    }
+    if (
+      prefix.startsWith("resort-promenade") ||
+      prefix.startsWith("resortpromenade") ||
+      prefix.startsWith("rp-")
+    ) {
+      const rp = SITE_ALIAS_LOOKUP.get("resortpromenade")!;
+      return { siteId: rp.siteId, entry: rp };
     }
     if (prefix.startsWith("last-frontier") || prefix.startsWith("lastfrontier") || prefix.startsWith("lfse")) {
       const lfse = SITE_ALIAS_LOOKUP.get("lastfrontiershoreexcursions")!;
@@ -674,7 +698,9 @@ export function classifyContentFamily(params: {
     pathLower.startsWith("/hosted-cruises") ||
     pathLower.startsWith("/for-organizers") ||
     pathLower.startsWith("/organizer/hosted") ||
-    jk === "hosted_group"
+    (params.siteId === "resortpromenade" && pathLower.startsWith("/events")) ||
+    jk === "hosted_group" ||
+    jk === "resort_event_weekend"
   ) {
     return "hosted_group";
   }

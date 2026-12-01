@@ -35,7 +35,7 @@ import {
   buildNetworkAndTripAnalyticsReport,
   clearReportMemorySnapshotsForTests,
 } from "@/lib/dcc/analytics/reporting";
-import { POST as collectPost } from "@/app/api/v2/analytics/collect/route";
+import { OPTIONS as collectOptions, POST as collectPost } from "@/app/api/v2/analytics/collect/route";
 import { GET as adminReportGet } from "@/app/api/admin/analytics/report/route";
 import { GET as goOutGet } from "@/app/go/out/route";
 import { buildUnifiedPortfolioFunnelReport } from "@/lib/dcc/commerce/portfolioFunnelReport";
@@ -80,6 +80,21 @@ describe("121 — DCC Network Traffic & Trip-Lifecycle Analytics v2", () => {
     assert.equal(
       resolveCanonicalAnalyticsSite("cruisepromenade-git-feat-test.vercel.app").siteId,
       "cruisepromenade",
+    );
+    const rpResolved = resolveCanonicalAnalyticsSite("resortpromenade.com");
+    assert.equal(rpResolved.siteId, "resortpromenade");
+    assert.equal(rpResolved.entry?.commercialModel, "owned_planning_hub");
+    assert.equal(rpResolved.entry?.instrumentationTier, "v2_end_to_end");
+    assert.equal(rpResolved.entry?.pageviewCollectionWired, true);
+    assert.equal(rpResolved.entry?.inActive12Portfolio, false);
+    assert.equal(resolveCanonicalAnalyticsSite("www.resortpromenade.com").siteId, "resortpromenade");
+    assert.equal(resolveCanonicalAnalyticsSite("resort-promenade").siteId, "resortpromenade");
+    assert.equal(resolveCanonicalAnalyticsSite("dcc:site:resort-promenade").siteId, "resortpromenade");
+    assert.equal(
+      resolveCanonicalAnalyticsSite(
+        "resort-promenade-git-feat-3784d2-erichroeseler123-bots-projects.vercel.app",
+      ).siteId,
+      "resortpromenade",
     );
     assert.equal(
       resolveCanonicalAnalyticsSite("www.lastfrontiershoreexcursions.com").siteId,
@@ -1767,5 +1782,131 @@ describe("121 — DCC Network Traffic & Trip-Lifecycle Analytics v2", () => {
     assert.equal(addedRow.observedEvents, 1);
     assert.equal(addedRow.distinctSessions, 1);
     assert.equal(addedRow.trackKey, "saved_plan_changes");
+  });
+
+  test("121j. Resort Promenade collector CORS, event-weekend classification, and dedicated dashboard site row", async () => {
+    resetTestSqliteStore();
+
+    // 1. Verify CORS preflight echoes https://resortpromenade.com
+    const preflightReq = new NextRequest(
+      "https://www.destinationcommandcenter.com/api/v2/analytics/collect",
+      {
+        method: "OPTIONS",
+        headers: {
+          Origin: "https://resortpromenade.com",
+          "Access-Control-Request-Method": "POST",
+        },
+      },
+    );
+    const preflightRes = await collectOptions(preflightReq);
+    assert.equal(preflightRes.status, 204);
+    assert.equal(
+      preflightRes.headers.get("access-control-allow-origin"),
+      "https://resortpromenade.com",
+    );
+
+    const occurredIso = "2026-12-01T22:00:00.000Z";
+    const rpTripKey = deriveAnalyticsTripKey({ rawTripIdentifier: "c4c1bf7cdea4" })!;
+
+    // 2. Ingest browser pageview + server lifecycle & confirmed-attribution FareHarbor handoff
+    const browserCollect = await collectAnalyticsRawPayload({
+      rawBodyText: JSON.stringify({
+        deliveryId: "dlv_rp_browser_1",
+        events: [
+          {
+            logicalEventId: "evt_rp_pv_1",
+            eventType: "page_viewed",
+            occurredAt: occurredIso,
+            site: "resortpromenade",
+            environment: "production",
+            browserSeed: "bseed_rp_visitor_01",
+            sessionId: "sess_rp_01",
+            path: "/events/closer-to-the-sun-2027",
+            landingPath: "/events/closer-to-the-sun-2027",
+          },
+        ],
+      }),
+      headers: new Headers({
+        host: "resortpromenade.com",
+        origin: "https://resortpromenade.com",
+        "accept-language": "en-US,en;q=0.9",
+        "user-agent":
+          "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+      }),
+    });
+    assert.equal(browserCollect.accepted, true);
+    assert.equal(browserCollect.queuedCount, 1);
+
+    const serverCollect = await collectAnalyticsRawPayload({
+      rawBodyText: JSON.stringify({
+        deliveryId: "dlv_rp_server_1",
+        events: [
+          {
+            logicalEventId: "evt_rp_persist_1",
+            eventType: "trip_persisted",
+            occurredAt: "2026-12-01T22:02:00.000Z",
+            site: "resortpromenade",
+            environment: "production",
+            sessionId: "sess_rp_01",
+            path: "/planner",
+            contentFamily: "hosted_group",
+            journeyKind: "resort_event_weekend",
+            analyticsTripKey: rpTripKey,
+            participantRole: "organizer",
+            subMilestone: "created_locked",
+            leadTimeBucket: "31_90d",
+          },
+          {
+            logicalEventId: "evt_rp_fh_handoff_1",
+            eventType: "seller_handoff_initiated",
+            occurredAt: "2026-12-01T22:03:00.000Z",
+            site: "resortpromenade",
+            environment: "production",
+            sessionId: "sess_rp_01",
+            path: "/p/[redacted]",
+            provider: "fareharbor",
+            productCode: "interliv:254393",
+            journeyKind: "resort_event_weekend",
+            analyticsTripKey: rpTripKey,
+            subMilestone: "outbound_redirect",
+            props: {
+              attribution_status: "confirmed",
+            },
+          },
+        ],
+      }),
+      headers: new Headers({
+        host: "resortpromenade.com",
+        "x-dcc-internal-secret": "test-internal-secret-121",
+        "user-agent": "ResortPromenade-AnalyticsEmitter/2.0",
+      }),
+    });
+    assert.equal(serverCollect.accepted, true);
+    assert.equal(serverCollect.queuedCount, 2);
+
+    await flushServerlessAfterTasks();
+    await runAnalyticsWorker();
+
+    // 3. Verify DCC report surfaces Resort Promenade as a registered end-to-end site (not unregistered_or_legacy)
+    const rpReport = await buildNetworkAndTripAnalyticsReport({
+      environment: "production",
+      siteId: "resortpromenade",
+      startIso: "2026-12-01T21:00:00Z",
+      endIso: "2026-12-01T23:00:00Z",
+      bypassCache: true,
+    });
+
+    assert.equal(rpReport.trafficSummary?.pageviews, 1);
+    assert.equal(
+      rpReport.byContentFamily.find((f) => f.contentFamily === "hosted_group")?.pageviews,
+      1,
+    );
+    const rpRow = rpReport.sites.find((s) => s.siteId === "resortpromenade");
+    assert.ok(rpRow, "Expected dedicated resortpromenade row in DCC analytics report");
+    assert.equal(rpRow.collectionRuntimeState, "collecting_real_traffic");
+    assert.equal(rpRow.pageviews, 1);
+    assert.equal(rpRow.confirmedBookings, "unavailable");
+    assert.equal(rpReport.tripLifecycle?.milestones.stage3_tripPersisted, 1);
+    assert.equal(rpReport.tripLifecycle?.milestones.stage9_sellerHandoffInitiated, 1);
   });
 });
