@@ -88,6 +88,86 @@ export interface CrossSiteTransitionRow {
   transitionCount: number;
 }
 
+export type DownstreamTelemetryTrackKey =
+  | "pageviews_context"
+  | "clicks_and_intent"
+  | "saved_plan_changes"
+  | "auto_hydration_or_noop"
+  | "provider_handoffs"
+  | "confirmed_bookings"
+  | "cancelled_or_refunded_outcomes";
+
+export interface EventSubMilestoneBreakdownRow {
+  eventType: string;
+  subMilestone: string | null;
+  trackKey: DownstreamTelemetryTrackKey;
+  observedEvents: number;
+  distinctSessions: number;
+  distinctBrowsers: number;
+  sessionlessUnverifiedEvents: number;
+}
+
+export interface ProviderHandoffBreakdownRow {
+  subMilestone: string | null;
+  provider: string;
+  observedEvents: number;
+  distinctSessions: number;
+  sessionlessUnverifiedEvents: number;
+}
+
+export interface DownstreamTrackSeparationReport {
+  clicksAndIntent: {
+    observedEvents: number;
+    distinctSessions: number;
+    distinctBrowsers: number;
+    sessionlessUnverifiedEvents: number;
+  };
+  savedPlanChanges: {
+    observedEvents: number;
+    distinctSessions: number;
+    distinctBrowsers: number;
+    sessionlessUnverifiedEvents: number;
+    autoHydrationOrNoOpExcludedEvents: number;
+    autoHydrationOrNoOpExcludedSessions: number;
+  };
+  providerHandoffs: {
+    observedEvents: number;
+    distinctSessions: number;
+    distinctBrowsers: number;
+    sessionlessUnverifiedEvents: number;
+    bySubMilestoneAndProvider: ProviderHandoffBreakdownRow[];
+  };
+  confirmedBookings: {
+    confirmedEvents: number;
+    distinctSessions: number;
+    distinctBrowsers: number;
+    cancelledOrRefundedEvents: number;
+  };
+}
+
+const DOWNSTREAM_TRACK_CASE_SQL = `CASE
+  WHEN e.event_type = 'page_viewed' THEN 'pageviews_context'
+  WHEN e.event_type = 'seller_handoff_initiated' THEN 'provider_handoffs'
+  WHEN e.event_type = 'booking_outcome_confirmed' THEN
+    CASE
+      WHEN COALESCE(e.outcome_type, '') IN ('cancelled', 'refunded') THEN 'cancelled_or_refunded_outcomes'
+      ELSE 'confirmed_bookings'
+    END
+  WHEN (e.event_type = 'trip_draft_started' AND e.is_template_or_hydration = TRUE)
+    OR (e.event_type = 'trip_customized' AND (e.is_template_or_hydration = TRUE OR e.is_noop_save = TRUE))
+    THEN 'auto_hydration_or_noop'
+  WHEN (e.event_type = 'guide_engaged' AND COALESCE(e.sub_milestone, '') = 'sailing_self_claim_created')
+    OR e.event_type IN (
+      'trip_draft_started', 'trip_save_attempted', 'trip_save_succeeded', 'trip_save_failed',
+      'trip_persisted', 'trip_customized', 'invitation_shared', 'companion_participated',
+      'participant_merged', 'trip_returned_later', 'confirmation_staged',
+      'confirmation_reviewed_edited', 'confirmation_applied', 'confirmation_rejected',
+      'confirmation_amended', 'confirmation_cancelled', 'trip_deleted'
+    )
+    THEN 'saved_plan_changes'
+  ELSE 'clicks_and_intent'
+END`;
+
 export interface TopDimensionRow {
   value: string;
   pageviews: number;
@@ -230,6 +310,8 @@ export interface NetworkAndTripAnalyticsReport {
     sellerHandoffs: number;
   }>;
   crossSiteTransitions: CrossSiteTransitionRow[];
+  eventSubMilestoneBreakdown: EventSubMilestoneBreakdownRow[];
+  downstreamTrackSeparation: DownstreamTrackSeparationReport | null;
   tripLifecycle: TripLifecycleFunnelReport | null;
   financialOutcomesSeparation: {
     directMorPaidGrossSalesUsd: number | "unavailable";
@@ -328,14 +410,18 @@ export async function buildNetworkAndTripAnalyticsReport(options?: {
       const watermark = await readAnalyticsWatermarkState(exec);
       const counters = await readAnalyticsHealthCounters(exec);
 
-      const upperBoundIso = options?.endIso
+      const rawUpperBoundIso = options?.endIso
         ? effectiveEndIso
         : options?.asOfWatermarkIso || watermark.processedThroughIso || effectiveEndIso;
       const lowerBoundIso = options?.startIso
         ? effectiveStartIso
-        : new Date(Date.parse(upperBoundIso) - hours * 3600_000).toISOString();
+        : new Date(Date.parse(rawUpperBoundIso) - hours * 3600_000).toISOString();
+      const upperBoundIso =
+        options?.startIso && !options?.endIso && Date.parse(rawUpperBoundIso) < Date.parse(lowerBoundIso)
+          ? effectiveEndIso
+          : rawUpperBoundIso;
 
-      const exactCacheKey = `browser-id-depth-v1|${snapshotFallbackKey}|${lowerBoundIso}|${upperBoundIso}|${watermark.lastQueueSeq}`;
+      const exactCacheKey = `submilestone-tracks-v2|${snapshotFallbackKey}|${lowerBoundIso}|${upperBoundIso}|${watermark.lastQueueSeq}`;
       if (!options?.bypassCache) {
         const cacheRes = await exec.query<{ payload_json: unknown }>(
           "SELECT payload_json FROM dcc_analytics_report_cache WHERE cache_key = $1",
@@ -586,6 +672,145 @@ export async function buildNetworkAndTripAnalyticsReport(options?: {
         [environment, lowerBoundIso, upperBoundIso],
       );
       const outcomeRows = outcomeRes.rows;
+
+      // 4b. Event / Sub-Milestone & 4-Track Downstream Separation (QA, synthetic, bot, automation, internal strictly excluded)
+      const subParams: unknown[] = [environment, lowerBoundIso, upperBoundIso];
+      let subWhere =
+        "e.environment = $1 AND e.occurred_at >= $2::timestamptz AND e.occurred_at <= $3::timestamptz " +
+        "AND e.traffic_class NOT IN ('qa_or_synthetic', 'known_bot', 'suspected_automation', 'internal')";
+      if (siteFilter !== "all") {
+        subParams.push(siteFilter);
+        subWhere += ` AND e.site_id = $${subParams.length}`;
+      }
+      if (familyFilter !== "all") {
+        subParams.push(familyFilter);
+        subWhere += ` AND e.content_family = $${subParams.length}`;
+      }
+
+      const eventSubRes = await exec.query<{
+        event_type: string;
+        sub_milestone: string | null;
+        track_key: DownstreamTelemetryTrackKey;
+        observed_events: string | number | null;
+        distinct_sessions: string | number | null;
+        distinct_browsers: string | number | null;
+        sessionless_events: string | number | null;
+      }>(
+        `SELECT e.event_type,
+                NULLIF(COALESCE(e.sub_milestone, ''), '') AS sub_milestone,
+                (${DOWNSTREAM_TRACK_CASE_SQL}) AS track_key,
+                SUM(CASE WHEN e.traffic_class = 'observed_browser' OR e.event_type = 'booking_outcome_confirmed' THEN 1 ELSE 0 END) AS observed_events,
+                COUNT(DISTINCT CASE WHEN (e.traffic_class = 'observed_browser' OR e.event_type = 'booking_outcome_confirmed') AND e.session_key IS NOT NULL THEN e.site_id || ':' || e.session_key END) AS distinct_sessions,
+                COUNT(DISTINCT CASE WHEN (e.traffic_class = 'observed_browser' OR e.event_type = 'booking_outcome_confirmed') AND e.reporting_subject_id IS NOT NULL THEN e.site_id || ':' || e.reporting_subject_id END) AS distinct_browsers,
+                SUM(CASE WHEN e.traffic_class = 'unclassified_non_pageview' AND e.event_type <> 'booking_outcome_confirmed' THEN 1 ELSE 0 END) AS sessionless_events
+         FROM dcc_analytics_events e
+         WHERE ${subWhere}
+         GROUP BY e.event_type, NULLIF(COALESCE(e.sub_milestone, ''), ''), (${DOWNSTREAM_TRACK_CASE_SQL})
+         ORDER BY observed_events DESC, sessionless_events DESC, e.event_type ASC`,
+        subParams,
+      );
+
+      const trackRollupRes = await exec.query<{
+        track_key: DownstreamTelemetryTrackKey;
+        observed_events: string | number | null;
+        distinct_sessions: string | number | null;
+        distinct_browsers: string | number | null;
+        sessionless_events: string | number | null;
+      }>(
+        `SELECT (${DOWNSTREAM_TRACK_CASE_SQL}) AS track_key,
+                SUM(CASE WHEN e.traffic_class = 'observed_browser' OR e.event_type = 'booking_outcome_confirmed' THEN 1 ELSE 0 END) AS observed_events,
+                COUNT(DISTINCT CASE WHEN (e.traffic_class = 'observed_browser' OR e.event_type = 'booking_outcome_confirmed') AND e.session_key IS NOT NULL THEN e.site_id || ':' || e.session_key END) AS distinct_sessions,
+                COUNT(DISTINCT CASE WHEN (e.traffic_class = 'observed_browser' OR e.event_type = 'booking_outcome_confirmed') AND e.reporting_subject_id IS NOT NULL THEN e.site_id || ':' || e.reporting_subject_id END) AS distinct_browsers,
+                SUM(CASE WHEN e.traffic_class = 'unclassified_non_pageview' AND e.event_type <> 'booking_outcome_confirmed' THEN 1 ELSE 0 END) AS sessionless_events
+         FROM dcc_analytics_events e
+         WHERE ${subWhere}
+         GROUP BY (${DOWNSTREAM_TRACK_CASE_SQL})`,
+        subParams,
+      );
+
+      const providerHandoffRes = await exec.query<{
+        sub_milestone: string | null;
+        provider: string;
+        observed_events: string | number | null;
+        distinct_sessions: string | number | null;
+        sessionless_events: string | number | null;
+      }>(
+        `SELECT NULLIF(COALESCE(e.sub_milestone, ''), '') AS sub_milestone,
+                COALESCE(NULLIF(e.provider, ''), 'unspecified') AS provider,
+                SUM(CASE WHEN e.traffic_class = 'observed_browser' THEN 1 ELSE 0 END) AS observed_events,
+                COUNT(DISTINCT CASE WHEN e.traffic_class = 'observed_browser' AND e.session_key IS NOT NULL THEN e.site_id || ':' || e.session_key END) AS distinct_sessions,
+                SUM(CASE WHEN e.traffic_class = 'unclassified_non_pageview' THEN 1 ELSE 0 END) AS sessionless_events
+         FROM dcc_analytics_events e
+         WHERE ${subWhere} AND e.event_type = 'seller_handoff_initiated'
+         GROUP BY NULLIF(COALESCE(e.sub_milestone, ''), ''), COALESCE(NULLIF(e.provider, ''), 'unspecified')
+         ORDER BY observed_events DESC, sessionless_events DESC, provider ASC`,
+        subParams,
+      );
+
+      const trackBucketMap = new Map<
+        DownstreamTelemetryTrackKey,
+        {
+          observedEvents: number;
+          distinctSessions: number;
+          distinctBrowsers: number;
+          sessionlessUnverifiedEvents: number;
+        }
+      >();
+      for (const tr of trackRollupRes.rows) {
+        trackBucketMap.set(tr.track_key, {
+          observedEvents: Number(tr.observed_events || 0),
+          distinctSessions: Number(tr.distinct_sessions || 0),
+          distinctBrowsers: Number(tr.distinct_browsers || 0),
+          sessionlessUnverifiedEvents: Number(tr.sessionless_events || 0),
+        });
+      }
+      const emptyTrackBucket = {
+        observedEvents: 0,
+        distinctSessions: 0,
+        distinctBrowsers: 0,
+        sessionlessUnverifiedEvents: 0,
+      };
+      const clicksBucket = trackBucketMap.get("clicks_and_intent") || emptyTrackBucket;
+      const savedBucket = trackBucketMap.get("saved_plan_changes") || emptyTrackBucket;
+      const autoHydrationBucket = trackBucketMap.get("auto_hydration_or_noop") || emptyTrackBucket;
+      const handoffBucket = trackBucketMap.get("provider_handoffs") || emptyTrackBucket;
+      const confirmedBucket = trackBucketMap.get("confirmed_bookings") || emptyTrackBucket;
+      const cancelledBucket = trackBucketMap.get("cancelled_or_refunded_outcomes") || emptyTrackBucket;
+
+      const eventSubMilestoneBreakdown: EventSubMilestoneBreakdownRow[] = eventSubRes.rows.map((r) => ({
+        eventType: String(r.event_type),
+        subMilestone: r.sub_milestone ? String(r.sub_milestone) : null,
+        trackKey: r.track_key,
+        observedEvents: Number(r.observed_events || 0),
+        distinctSessions: Number(r.distinct_sessions || 0),
+        distinctBrowsers: Number(r.distinct_browsers || 0),
+        sessionlessUnverifiedEvents: Number(r.sessionless_events || 0),
+      }));
+
+      const downstreamTrackSeparation: DownstreamTrackSeparationReport = {
+        clicksAndIntent: { ...clicksBucket },
+        savedPlanChanges: {
+          ...savedBucket,
+          autoHydrationOrNoOpExcludedEvents: autoHydrationBucket.observedEvents,
+          autoHydrationOrNoOpExcludedSessions: autoHydrationBucket.distinctSessions,
+        },
+        providerHandoffs: {
+          ...handoffBucket,
+          bySubMilestoneAndProvider: providerHandoffRes.rows.map((r) => ({
+            subMilestone: r.sub_milestone ? String(r.sub_milestone) : null,
+            provider: String(r.provider),
+            observedEvents: Number(r.observed_events || 0),
+            distinctSessions: Number(r.distinct_sessions || 0),
+            sessionlessUnverifiedEvents: Number(r.sessionless_events || 0),
+          })),
+        },
+        confirmedBookings: {
+          confirmedEvents: confirmedBucket.observedEvents,
+          distinctSessions: confirmedBucket.distinctSessions,
+          distinctBrowsers: confirmedBucket.distinctBrowsers,
+          cancelledOrRefundedEvents: cancelledBucket.observedEvents,
+        },
+      };
 
       // 5. Traffic hygiene & per-site runtime collection state within [lowerBoundIso, upperBoundIso]
       const hygieneParams: unknown[] = [environment, lowerBoundIso, upperBoundIso];
@@ -1260,6 +1485,8 @@ export async function buildNetworkAndTripAnalyticsReport(options?: {
           continuityTier: String(r.continuity_tier),
           transitionCount: Number(r.cnt || 0),
         })),
+        eventSubMilestoneBreakdown,
+        downstreamTrackSeparation,
         tripLifecycle: {
           totalDistinctTripUnitsInWindow: tripRows.length,
           draftToPersistedLinkedCount: Number(linkedCountRow?.cnt || 0),
@@ -1408,6 +1635,8 @@ export async function buildNetworkAndTripAnalyticsReport(options?: {
       topSourcesAndCampaigns: [],
       byContentFamily: [],
       crossSiteTransitions: [],
+      eventSubMilestoneBreakdown: [],
+      downstreamTrackSeparation: null,
       tripLifecycle: null,
       financialOutcomesSeparation: null,
       sites: [],

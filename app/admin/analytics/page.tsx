@@ -46,9 +46,18 @@ export default async function NetworkAndTripAnalyticsAdminPage({
         ? "production"
         : "preview";
 
+  const rawSite = Array.isArray(sp.site) ? sp.site[0] : sp.site;
+  const rawFamily = Array.isArray(sp.family) ? sp.family[0] : sp.family;
+  const startIso = (Array.isArray(sp.startIso) ? sp.startIso[0] : sp.startIso) || undefined;
+  const endIso = (Array.isArray(sp.endIso) ? sp.endIso[0] : sp.endIso) || undefined;
+
   const initialReport = await buildNetworkAndTripAnalyticsReport({
     environment,
     windowPreset,
+    ...(rawSite ? { siteId: rawSite as never } : {}),
+    ...(rawFamily ? { contentFamily: rawFamily as never } : {}),
+    ...(startIso ? { startIso } : {}),
+    ...(endIso ? { endIso } : {}),
   });
 
   return <AnalyticsDashboardClient initialReport={initialReport} />;

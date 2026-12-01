@@ -166,6 +166,53 @@ function collectionRuntimeBadge(
   }
 }
 
+function trackBadge(trackKey: string) {
+  switch (trackKey) {
+    case "clicks_and_intent":
+      return (
+        <span className="rounded border border-cyan-400/40 bg-cyan-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-cyan-200">
+          Clicks &amp; Intent
+        </span>
+      );
+    case "saved_plan_changes":
+      return (
+        <span className="rounded border border-emerald-400/40 bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-200">
+          Saved Plan / Claim
+        </span>
+      );
+    case "auto_hydration_or_noop":
+      return (
+        <span className="rounded border border-zinc-500/40 bg-zinc-800 px-1.5 py-0.5 text-[10px] font-medium text-zinc-400">
+          Auto-Hydration / No-Op
+        </span>
+      );
+    case "provider_handoffs":
+      return (
+        <span className="rounded border border-amber-400/40 bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-amber-200">
+          Provider Handoff (Click)
+        </span>
+      );
+    case "confirmed_bookings":
+      return (
+        <span className="rounded border border-indigo-400/40 bg-indigo-500/20 px-1.5 py-0.5 text-[10px] font-bold text-indigo-200">
+          Confirmed Booking
+        </span>
+      );
+    case "cancelled_or_refunded_outcomes":
+      return (
+        <span className="rounded border border-rose-400/40 bg-rose-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-rose-200">
+          Cancelled / Refunded
+        </span>
+      );
+    default:
+      return (
+        <span className="rounded border border-white/15 bg-white/5 px-1.5 py-0.5 text-[10px] text-zinc-300">
+          Pageview Context
+        </span>
+      );
+  }
+}
+
 export default function AnalyticsDashboardClient({
   initialReport,
 }: {
@@ -178,6 +225,8 @@ export default function AnalyticsDashboardClient({
   const [siteFilter, setSiteFilter] = useState<string>(initialReport.filters.siteId);
   const [familyFilter, setFamilyFilter] = useState<string>(initialReport.filters.contentFamily);
   const [envFilter, setEnvFilter] = useState<string>(initialReport.environment);
+  const [customStartIso, setCustomStartIso] = useState<string>("");
+  const [customEndIso, setCustomEndIso] = useState<string>("");
   const [isPending, startTransition] = useTransition();
 
   function refreshReport(next: {
@@ -185,12 +234,16 @@ export default function AnalyticsDashboardClient({
     site?: string;
     family?: string;
     env?: string;
+    startIso?: string;
+    endIso?: string;
     processPending?: boolean;
   }) {
     const w = next.window ?? windowPreset;
     const s = next.site ?? siteFilter;
     const f = next.family ?? familyFilter;
     const e = next.env ?? envFilter;
+    const startVal = (next.startIso !== undefined ? next.startIso : customStartIso).trim();
+    const endVal = (next.endIso !== undefined ? next.endIso : customEndIso).trim();
 
     startTransition(async () => {
       try {
@@ -199,6 +252,8 @@ export default function AnalyticsDashboardClient({
           site: s,
           family: f,
           env: e,
+          ...(startVal ? { startIso: startVal } : {}),
+          ...(endVal ? { endIso: endVal } : {}),
           ...(next.processPending ? { processPending: "1" } : {}),
         });
         const res = await fetch(`/api/admin/analytics/report?${qs.toString()}`, {
@@ -408,6 +463,85 @@ export default function AnalyticsDashboardClient({
                     </option>
                   ))}
                 </select>
+              </div>
+            </div>
+
+            <div className="mt-3 border-t border-white/10 pt-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-xs font-semibold text-zinc-300">
+                  Release Cutoff / Custom UTC Window (Optional)
+                </span>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <button
+                    type="button"
+                    data-testid="cutoff-preset-cp-t0"
+                    onClick={() => {
+                      const t0 = "2026-12-01T15:54:08Z";
+                      setCustomStartIso(t0);
+                      setCustomEndIso("");
+                      setSiteFilter("cruisepromenade");
+                      refreshReport({ site: "cruisepromenade", startIso: t0, endIso: "" });
+                    }}
+                    className="rounded-lg border border-cyan-400/40 bg-cyan-500/15 px-2.5 py-1 text-[11px] font-semibold text-cyan-200 hover:bg-cyan-500/25"
+                  >
+                    CP Sailing t=0 (15:54:08Z)
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="cutoff-preset-cp-tours-r1"
+                    onClick={() => {
+                      const r1 = "2026-12-01T20:17:30Z";
+                      setCustomStartIso(r1);
+                      setCustomEndIso("");
+                      setSiteFilter("cruisepromenade");
+                      refreshReport({ site: "cruisepromenade", startIso: r1, endIso: "" });
+                    }}
+                    className="rounded-lg border border-amber-400/40 bg-amber-500/15 px-2.5 py-1 text-[11px] font-semibold text-amber-200 hover:bg-amber-500/25"
+                  >
+                    CP Tour R1 (20:17:30Z)
+                  </button>
+                  {(customStartIso || customEndIso) && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setCustomStartIso("");
+                        setCustomEndIso("");
+                        refreshReport({ startIso: "", endIso: "" });
+                      }}
+                      className="rounded-lg border border-white/20 bg-white/5 px-2.5 py-1 text-[11px] text-zinc-300 hover:bg-white/10"
+                    >
+                      Clear Cutoff
+                    </button>
+                  )}
+                </div>
+              </div>
+              <div className="mt-2 grid gap-2 sm:grid-cols-3">
+                <input
+                  type="text"
+                  aria-label="Custom start ISO UTC"
+                  placeholder="Start ISO (e.g. 2026-12-01T15:54:08Z)"
+                  value={customStartIso}
+                  onChange={(e) => setCustomStartIso(e.target.value)}
+                  className="rounded-xl border border-white/15 bg-zinc-950 px-3 py-1.5 text-xs text-white placeholder:text-zinc-500"
+                />
+                <input
+                  type="text"
+                  aria-label="Custom end ISO UTC"
+                  placeholder="End ISO (optional, defaults to now)"
+                  value={customEndIso}
+                  onChange={(e) => setCustomEndIso(e.target.value)}
+                  className="rounded-xl border border-white/15 bg-zinc-950 px-3 py-1.5 text-xs text-white placeholder:text-zinc-500"
+                />
+                <button
+                  type="button"
+                  disabled={isPending}
+                  onClick={() =>
+                    refreshReport({ startIso: customStartIso, endIso: customEndIso })
+                  }
+                  className="rounded-xl border border-indigo-400/40 bg-indigo-500/20 px-3 py-1.5 text-xs font-bold text-indigo-200 hover:bg-indigo-500/30 disabled:opacity-50"
+                >
+                  Apply UTC Window
+                </button>
               </div>
             </div>
           </div>
@@ -674,6 +808,230 @@ export default function AnalyticsDashboardClient({
               </div>
             </div>
           </div>
+        </section>
+
+        {/* Downstream Track Separation & Event / Sub-Milestone Breakdown */}
+        <section
+          data-testid="downstream-track-and-submilestone-panel"
+          className="space-y-4 rounded-2xl border border-cyan-400/25 bg-zinc-900/60 p-6"
+        >
+          <div>
+            <h2 className="text-xl font-bold text-cyan-100">
+              Event &amp; Sub-Milestone Breakdown — Separated Downstream Tracks
+            </h2>
+            <p className="text-xs text-zinc-400">
+              QA, synthetic probes, known bots, prefetch/automation, and internal operator events
+              are strictly excluded. Distinct session counts are deduplicated within each track and
+              within each <code>(event_type, sub_milestone)</code> row.
+            </p>
+          </div>
+
+          {report.downstreamTrackSeparation ? (
+            <>
+              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                <div
+                  data-testid="track-card-clicks-intent"
+                  className="rounded-xl border border-cyan-400/30 bg-black/40 p-4"
+                >
+                  <div className="text-xs font-semibold text-cyan-200">
+                    1. Clicks &amp; Intent Engagement
+                  </div>
+                  <div className="mt-1 text-2xl font-black text-white">
+                    {report.downstreamTrackSeparation.clicksAndIntent.observedEvents.toLocaleString()}
+                  </div>
+                  <div className="mt-1 text-xs text-zinc-300">
+                    {report.downstreamTrackSeparation.clicksAndIntent.distinctSessions.toLocaleString()}{" "}
+                    distinct sessions ·{" "}
+                    {report.downstreamTrackSeparation.clicksAndIntent.distinctBrowsers.toLocaleString()}{" "}
+                    browser IDs
+                  </div>
+                  <div className="mt-1 text-[11px] text-zinc-500">
+                    UI clicks, compare/claim intent, details &amp; guide opens (excludes persisted
+                    saves/claims)
+                  </div>
+                </div>
+
+                <div
+                  data-testid="track-card-saved-plan-changes"
+                  className="rounded-xl border border-emerald-400/30 bg-black/40 p-4"
+                >
+                  <div className="text-xs font-semibold text-emerald-200">
+                    2. Saved Plan &amp; Claim Changes
+                  </div>
+                  <div className="mt-1 text-2xl font-black text-white">
+                    {report.downstreamTrackSeparation.savedPlanChanges.observedEvents.toLocaleString()}
+                  </div>
+                  <div className="mt-1 text-xs text-zinc-300">
+                    {report.downstreamTrackSeparation.savedPlanChanges.distinctSessions.toLocaleString()}{" "}
+                    distinct sessions ·{" "}
+                    {report.downstreamTrackSeparation.savedPlanChanges.distinctBrowsers.toLocaleString()}{" "}
+                    browser IDs
+                  </div>
+                  <div className="mt-1 text-[11px] text-zinc-500">
+                    Persisted sailing claims, added tours/edits, server saves &amp; shared plan
+                    actions · Auto-hydration/no-op excluded:{" "}
+                    <strong>
+                      {report.downstreamTrackSeparation.savedPlanChanges.autoHydrationOrNoOpExcludedEvents.toLocaleString()}
+                    </strong>{" "}
+                    ({report.downstreamTrackSeparation.savedPlanChanges.autoHydrationOrNoOpExcludedSessions.toLocaleString()}{" "}
+                    sess)
+                  </div>
+                </div>
+
+                <div
+                  data-testid="track-card-provider-handoffs"
+                  className="rounded-xl border border-amber-400/30 bg-black/40 p-4"
+                >
+                  <div className="text-xs font-semibold text-amber-200">
+                    3. Provider Handoffs (Clicks Only)
+                  </div>
+                  <div className="mt-1 text-2xl font-black text-white">
+                    {report.downstreamTrackSeparation.providerHandoffs.observedEvents.toLocaleString()}
+                  </div>
+                  <div className="mt-1 text-xs text-zinc-300">
+                    {report.downstreamTrackSeparation.providerHandoffs.distinctSessions.toLocaleString()}{" "}
+                    session-backed sessions
+                  </div>
+                  <div className="mt-1 text-[11px] text-amber-200/80">
+                    Outbound checkout/booking handoffs (not confirmed bookings) · Sessionless
+                    outbound requests:{" "}
+                    <strong>
+                      {report.downstreamTrackSeparation.providerHandoffs.sessionlessUnverifiedEvents.toLocaleString()}
+                    </strong>
+                  </div>
+                </div>
+
+                <div
+                  data-testid="track-card-confirmed-bookings"
+                  className="rounded-xl border border-indigo-400/30 bg-black/40 p-4"
+                >
+                  <div className="text-xs font-semibold text-indigo-200">
+                    4. Confirmed Bookings (Verified)
+                  </div>
+                  <div className="mt-1 text-2xl font-black text-white">
+                    {report.downstreamTrackSeparation.confirmedBookings.confirmedEvents.toLocaleString()}
+                  </div>
+                  <div className="mt-1 text-xs text-zinc-300">
+                    {report.downstreamTrackSeparation.confirmedBookings.distinctSessions.toLocaleString()}{" "}
+                    linked sessions
+                  </div>
+                  <div className="mt-1 text-[11px] text-zinc-500">
+                    Server-authenticated outcomes only (unconnected affiliate feeds do not emit
+                    real-time webhooks) · Cancelled/refunded:{" "}
+                    {report.downstreamTrackSeparation.confirmedBookings.cancelledOrRefundedEvents}
+                  </div>
+                </div>
+              </div>
+
+              {report.downstreamTrackSeparation.providerHandoffs.bySubMilestoneAndProvider.length >
+                0 && (
+                <div className="rounded-xl border border-amber-400/20 bg-black/30 p-4 text-xs">
+                  <h3 className="font-bold text-amber-100">
+                    Provider Handoffs by Sub-Milestone &amp; Provider (Session-Backed vs.
+                    Sessionless)
+                  </h3>
+                  <div className="mt-2 overflow-x-auto">
+                    <table className="w-full text-left text-xs">
+                      <thead className="border-b border-white/10 text-zinc-400">
+                        <tr>
+                          <th className="py-1.5 pr-3">Sub-Milestone</th>
+                          <th className="py-1.5 pr-3">Provider</th>
+                          <th className="py-1.5 pr-3">Session-Backed Clicks</th>
+                          <th className="py-1.5 pr-3">Distinct Sessions</th>
+                          <th className="py-1.5">Sessionless Outbound (No Seed)</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-white/5 text-zinc-200">
+                        {report.downstreamTrackSeparation.providerHandoffs.bySubMilestoneAndProvider.map(
+                          (h, idx) => (
+                            <tr key={`${h.subMilestone || "none"}-${h.provider}-${idx}`}>
+                              <td className="py-1.5 pr-3">
+                                <code>{h.subMilestone || "(none)"}</code>
+                              </td>
+                              <td className="py-1.5 pr-3">
+                                <code>{h.provider}</code>
+                              </td>
+                              <td className="py-1.5 pr-3 font-semibold text-white">
+                                {h.observedEvents.toLocaleString()}
+                              </td>
+                              <td className="py-1.5 pr-3">
+                                {h.distinctSessions.toLocaleString()}
+                              </td>
+                              <td className="py-1.5 text-zinc-400">
+                                {h.sessionlessUnverifiedEvents.toLocaleString()}
+                              </td>
+                            </tr>
+                          ),
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              )}
+
+              <div className="rounded-xl border border-white/10 bg-black/30 p-4 text-xs">
+                <h3 className="text-sm font-bold text-zinc-200">
+                  Counts by <code>event_type</code> &amp; <code>sub_milestone</code> (QA &amp;
+                  Synthetic Excluded)
+                </h3>
+                {report.eventSubMilestoneBreakdown.length === 0 ? (
+                  <p className="mt-2 text-zinc-500">
+                    No non-excluded events recorded in the selected window.
+                  </p>
+                ) : (
+                  <div className="mt-2 overflow-x-auto">
+                    <table
+                      data-testid="event-submilestone-table"
+                      className="w-full text-left text-xs"
+                    >
+                      <thead className="border-b border-white/10 text-zinc-400">
+                        <tr>
+                          <th className="py-2 pr-3">Event Type</th>
+                          <th className="py-2 pr-3">Sub-Milestone</th>
+                          <th className="py-2 pr-3">Track</th>
+                          <th className="py-2 pr-3">Observed Events</th>
+                          <th className="py-2 pr-3">Distinct Sessions</th>
+                          <th className="py-2 pr-3">Browser IDs</th>
+                          <th className="py-2">Sessionless Outbound</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-white/5 text-zinc-200">
+                        {report.eventSubMilestoneBreakdown.map((row, idx) => (
+                          <tr
+                            key={`${row.eventType}-${row.subMilestone || "none"}-${row.trackKey}-${idx}`}
+                          >
+                            <td className="py-2 pr-3">
+                              <code className="text-white">{row.eventType}</code>
+                            </td>
+                            <td className="py-2 pr-3">
+                              <code className="text-zinc-300">
+                                {row.subMilestone || "(none)"}
+                              </code>
+                            </td>
+                            <td className="py-2 pr-3">{trackBadge(row.trackKey)}</td>
+                            <td className="py-2 pr-3 font-semibold text-white">
+                              {row.observedEvents.toLocaleString()}
+                            </td>
+                            <td className="py-2 pr-3">
+                              {row.distinctSessions.toLocaleString()}
+                            </td>
+                            <td className="py-2 pr-3 text-zinc-400">
+                              {row.distinctBrowsers.toLocaleString()}
+                            </td>
+                            <td className="py-2 text-zinc-400">
+                              {row.sessionlessUnverifiedEvents.toLocaleString()}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
+            </>
+          ) : (
+            <div>{renderMetricOrUnavailable("unavailable")}</div>
+          )}
         </section>
 
         {/* Layer 2: 10-Stage Trip Lifecycle & Confirmation Provenance */}
