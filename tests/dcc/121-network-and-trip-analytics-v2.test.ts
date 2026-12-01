@@ -1518,4 +1518,254 @@ describe("121 — DCC Network Traffic & Trip-Lifecycle Analytics v2", () => {
       actor: "suite-121-restore",
     });
   });
+
+  test("121g. Event/sub-milestone breakdown, 4-track downstream separation, sessionless handoff split, and QA/cutoff filtering", async () => {
+    resetTestSqliteStore();
+    const realUa = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0.0.0";
+
+    // Pre-cutoff event at 15:50Z (should be excluded when startIso=2026-12-01T15:54:08Z)
+    await collectAnalyticsRawPayload({
+      rawBodyText: JSON.stringify({
+        events: [
+          {
+            logicalEventId: "evt_pre_cutoff_pv",
+            eventType: "page_viewed",
+            occurredAt: "2026-12-01T15:50:00.000Z",
+            site: "cruisepromenade.com",
+            browserSeed: "bseed_pre_cutoff_01",
+            sessionId: "sess_pre_cutoff_01",
+            path: "/sailings",
+          },
+        ],
+      }),
+      headers: new Headers({
+        host: "cruisepromenade.com",
+        origin: "https://cruisepromenade.com",
+        "user-agent": realUa,
+        "accept-language": "en-US,en;q=0.9",
+      }),
+    });
+
+    // Session 1 (>= t0=15:54:08Z): hosted sailing visit + claim click + persisted claim + auto-hydration no-op
+    await collectAnalyticsRawPayload({
+      rawBodyText: JSON.stringify({
+        events: [
+          {
+            logicalEventId: "evt_s1_pv",
+            eventType: "page_viewed",
+            occurredAt: "2026-12-01T16:30:10.000Z",
+            site: "cruisepromenade.com",
+            browserSeed: "bseed_real_traveler_01",
+            sessionId: "sess_real_traveler_01",
+            path: "/hosted-cruises/sixthman/the-rock-boat-2027",
+            contentFamily: "hosted_group",
+          },
+          {
+            logicalEventId: "evt_s1_intent_click",
+            eventType: "guide_engaged",
+            subMilestone: "sailing_intent_claim_clicked",
+            occurredAt: "2026-12-01T16:30:18.000Z",
+            site: "cruisepromenade.com",
+            browserSeed: "bseed_real_traveler_01",
+            sessionId: "sess_real_traveler_01",
+            path: "/hosted-cruises/sixthman/the-rock-boat-2027",
+            contentFamily: "hosted_group",
+          },
+          {
+            logicalEventId: "evt_s1_explicit",
+            eventType: "guide_engaged",
+            subMilestone: "explicit_interaction",
+            occurredAt: "2026-12-01T16:30:18.010Z",
+            site: "cruisepromenade.com",
+            browserSeed: "bseed_real_traveler_01",
+            sessionId: "sess_real_traveler_01",
+            path: "/hosted-cruises/sixthman/the-rock-boat-2027",
+            contentFamily: "hosted_group",
+          },
+          {
+            logicalEventId: "evt_s1_claim_created",
+            eventType: "guide_engaged",
+            subMilestone: "sailing_self_claim_created",
+            occurredAt: "2026-12-01T16:30:19.000Z",
+            site: "cruisepromenade.com",
+            browserSeed: "bseed_real_traveler_01",
+            sessionId: "sess_real_traveler_01",
+            path: "/hosted-cruises/sixthman/the-rock-boat-2027",
+            contentFamily: "cruise_sailing",
+          },
+          {
+            logicalEventId: "evt_s1_auto_draft",
+            eventType: "trip_customized",
+            subMilestone: "local_draft_saved",
+            isTemplateOrHydration: true,
+            isNoOpSave: true,
+            occurredAt: "2026-12-01T16:30:22.000Z",
+            site: "cruisepromenade.com",
+            browserSeed: "bseed_real_traveler_01",
+            sessionId: "sess_real_traveler_01",
+            path: "/planner",
+            contentFamily: "cruise_sailing",
+          },
+        ],
+      }),
+      headers: new Headers({
+        host: "cruisepromenade.com",
+        origin: "https://cruisepromenade.com",
+        "user-agent": realUa,
+        "accept-language": "en-US,en;q=0.9",
+      }),
+    });
+
+    // Session 2 (>= t_tours_r1=20:17:30Z): adds a verified tour idea + clicks Viator checkout
+    await collectAnalyticsRawPayload({
+      rawBodyText: JSON.stringify({
+        events: [
+          {
+            logicalEventId: "evt_s2_tour_added",
+            eventType: "trip_customized",
+            subMilestone: "port_tour_idea_added",
+            isTemplateOrHydration: false,
+            isNoOpSave: false,
+            provider: "viator",
+            productCode: "14856P7",
+            occurredAt: "2026-12-01T20:25:00.000Z",
+            site: "cruisepromenade.com",
+            browserSeed: "bseed_real_traveler_02",
+            sessionId: "sess_real_traveler_02",
+            path: "/planner/day/3",
+            contentFamily: "cruise_sailing",
+          },
+          {
+            logicalEventId: "evt_s2_tour_checkout",
+            eventType: "seller_handoff_initiated",
+            subMilestone: "open_port_tour_idea_checkout",
+            provider: "viator",
+            productCode: "14856P7",
+            occurredAt: "2026-12-01T20:25:10.000Z",
+            site: "cruisepromenade.com",
+            browserSeed: "bseed_real_traveler_02",
+            sessionId: "sess_real_traveler_02",
+            path: "/planner/day/3",
+            contentFamily: "cruise_sailing",
+          },
+        ],
+      }),
+      headers: new Headers({
+        host: "cruisepromenade.com",
+        origin: "https://cruisepromenade.com",
+        "user-agent": realUa,
+        "accept-language": "en-US,en;q=0.9",
+      }),
+    });
+
+    // Sessionless server /go/out handoff (no browserSeed -> unclassified_non_pageview) + Authenticated Confirmed Booking + QA probe
+    await collectAnalyticsRawPayload({
+      rawBodyText: JSON.stringify({
+        events: [
+          {
+            logicalEventId: "evt_sessionless_go_out",
+            eventType: "seller_handoff_initiated",
+            subMilestone: "port_day_product_click",
+            provider: "getyourguide",
+            occurredAt: "2026-12-01T18:40:00.000Z",
+            site: "cruisepromenade.com",
+            path: "/ports/belize",
+            contentFamily: "cruise_sailing",
+          },
+          {
+            logicalEventId: "evt_verified_booking_1",
+            eventType: "booking_outcome_confirmed",
+            subMilestone: "viator_reconciled",
+            provider: "viator",
+            outcomeType: "confirmed_paid",
+            commissionAmountUsd: 14.5,
+            occurredAt: "2026-12-01T20:28:00.000Z",
+            site: "cruisepromenade.com",
+            path: "/planner/day/3",
+            contentFamily: "cruise_sailing",
+          },
+          {
+            logicalEventId: "evt_qa_probe_excluded",
+            eventType: "trip_customized",
+            subMilestone: "port_tour_idea_added",
+            isTest: true,
+            occurredAt: "2026-12-01T20:26:00.000Z",
+            site: "cruisepromenade.com",
+            browserSeed: "bseed_qa_probe",
+            sessionId: "sess_qa_probe",
+            path: "/planner/day/3",
+            contentFamily: "cruise_sailing",
+          },
+        ],
+      }),
+      headers: new Headers({
+        host: "cruisepromenade.com",
+        "x-dcc-internal-secret": "test-internal-secret-121",
+        "user-agent": "CruisePromenade-Server/2.0",
+      }),
+    });
+
+    await flushServerlessAfterTasks();
+    await runAnalyticsWorker();
+
+    // Query via /api/admin/analytics/report from t0=2026-12-01T15:54:08Z
+    const reportReq = new NextRequest(
+      "https://www.destinationcommandcenter.com/api/admin/analytics/report?env=production&site=cruisepromenade&startIso=2026-12-01T15:54:08Z&endIso=2026-12-01T21:00:00Z&bypassCache=1",
+      {
+        headers: { "x-dcc-internal-secret": "test-internal-secret-121" },
+      },
+    );
+    const reportRes = await adminReportGet(reportReq);
+    assert.equal(reportRes.status, 200);
+    const report = await reportRes.json();
+
+    // Pre-cutoff pageview (15:50Z) and QA probe must be excluded
+    assert.equal(report.trafficSummary.pageviews, 1);
+    assert.equal(report.trafficHygieneAndExclusions.qaOrSyntheticEvents, 1);
+
+    const tracks = report.downstreamTrackSeparation;
+    assert.ok(tracks);
+
+    // Track 1: Clicks & Intent (2 events in Session 1 -> deduplicated to 1 distinct session!)
+    assert.equal(tracks.clicksAndIntent.observedEvents, 2);
+    assert.equal(tracks.clicksAndIntent.distinctSessions, 1);
+
+    // Track 2: Saved Plan & Claim Changes (sailing_self_claim_created in S1 + port_tour_idea_added in S2 = 2 events, 2 sessions; auto-hydration excluded = 1)
+    assert.equal(tracks.savedPlanChanges.observedEvents, 2);
+    assert.equal(tracks.savedPlanChanges.distinctSessions, 2);
+    assert.equal(tracks.savedPlanChanges.autoHydrationOrNoOpExcludedEvents, 1);
+    assert.equal(tracks.savedPlanChanges.autoHydrationOrNoOpExcludedSessions, 1);
+
+    // Track 3: Provider Handoffs (1 session-backed Viator handoff in S2, 1 sessionless GetYourGuide handoff)
+    assert.equal(tracks.providerHandoffs.observedEvents, 1);
+    assert.equal(tracks.providerHandoffs.distinctSessions, 1);
+    assert.equal(tracks.providerHandoffs.sessionlessUnverifiedEvents, 1);
+    assert.equal(tracks.providerHandoffs.bySubMilestoneAndProvider.length, 2);
+
+    // Track 4: Confirmed Bookings (1 server-authenticated outcome)
+    assert.equal(tracks.confirmedBookings.confirmedEvents, 1);
+    assert.equal(tracks.confirmedBookings.cancelledOrRefundedEvents, 0);
+
+    // Query from t_tours_r1=2026-12-01T20:17:30Z isolates only post-Tour-R1 events
+    const r1Report = await buildNetworkAndTripAnalyticsReport({
+      environment: "production",
+      siteId: "cruisepromenade",
+      startIso: "2026-12-01T20:17:30Z",
+      endIso: "2026-12-01T21:00:00Z",
+      bypassCache: true,
+    });
+    assert.equal(r1Report.downstreamTrackSeparation?.clicksAndIntent.observedEvents, 0);
+    assert.equal(r1Report.downstreamTrackSeparation?.savedPlanChanges.observedEvents, 1);
+    assert.equal(r1Report.downstreamTrackSeparation?.providerHandoffs.observedEvents, 1);
+    assert.equal(r1Report.downstreamTrackSeparation?.providerHandoffs.sessionlessUnverifiedEvents, 0);
+    assert.equal(r1Report.downstreamTrackSeparation?.confirmedBookings.confirmedEvents, 1);
+
+    const addedRow = r1Report.eventSubMilestoneBreakdown.find(
+      (r) => r.eventType === "trip_customized" && r.subMilestone === "port_tour_idea_added",
+    );
+    assert.ok(addedRow);
+    assert.equal(addedRow.observedEvents, 1);
+    assert.equal(addedRow.distinctSessions, 1);
+    assert.equal(addedRow.trackKey, "saved_plan_changes");
+  });
 });
