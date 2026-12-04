@@ -1184,6 +1184,104 @@ export async function readAnalyticsWatermarkState(
   };
 }
 
+export interface ViatorOutcomePollerHealthState {
+  status:
+    | "connected"
+    | "awaiting_first_poll"
+    | "not_configured"
+    | "not_enabled"
+    | "error";
+  pollerId: string;
+  providerAccount: string | null;
+  accessTier: string | null;
+  lastPolledAt: string | null;
+  lastSuccessAt: string | null;
+  cursorPresent: boolean;
+  lastFetchedCount: number;
+  lastIngestedCount: number;
+  lastBridgedAnalyticsCount: number;
+  lastError: string | null;
+}
+
+const DEFAULT_VIATOR_POLLER_HEALTH_STATE: ViatorOutcomePollerHealthState = {
+  status: "awaiting_first_poll",
+  pollerId: "viator_modified_since_primary",
+  providerAccount: null,
+  accessTier: null,
+  lastPolledAt: null,
+  lastSuccessAt: null,
+  cursorPresent: false,
+  lastFetchedCount: 0,
+  lastIngestedCount: 0,
+  lastBridgedAnalyticsCount: 0,
+  lastError: null,
+};
+
+export async function readViatorOutcomePollerHealthState(
+  exec?: AnalyticsQueryExecutor,
+): Promise<ViatorOutcomePollerHealthState> {
+  try {
+    const executor = exec || (await getAnalyticsExecutor());
+    const { rows } = await executor.query<{
+      str_value: string | null;
+      updated_at: string | Date | null;
+    }>(
+      "SELECT str_value, updated_at FROM dcc_analytics_runtime_controls WHERE control_key = 'viator_outcome_poller_state' LIMIT 1",
+    );
+    const row = rows[0];
+    if (!row || !row.str_value) {
+      return { ...DEFAULT_VIATOR_POLLER_HEALTH_STATE };
+    }
+    const parsed = normalizeSqlJson<Partial<ViatorOutcomePollerHealthState>>(row.str_value, {});
+    return {
+      status:
+        parsed.status === "connected" ||
+        parsed.status === "not_configured" ||
+        parsed.status === "not_enabled" ||
+        parsed.status === "error" ||
+        parsed.status === "awaiting_first_poll"
+          ? parsed.status
+          : "awaiting_first_poll",
+      pollerId:
+        typeof parsed.pollerId === "string" && parsed.pollerId
+          ? parsed.pollerId
+          : "viator_modified_since_primary",
+      providerAccount: typeof parsed.providerAccount === "string" ? parsed.providerAccount : null,
+      accessTier: typeof parsed.accessTier === "string" ? parsed.accessTier : null,
+      lastPolledAt:
+        typeof parsed.lastPolledAt === "string"
+          ? parsed.lastPolledAt
+          : normalizeSqlIso(row.updated_at),
+      lastSuccessAt: typeof parsed.lastSuccessAt === "string" ? parsed.lastSuccessAt : null,
+      cursorPresent: Boolean(parsed.cursorPresent),
+      lastFetchedCount: Number(parsed.lastFetchedCount || 0),
+      lastIngestedCount: Number(parsed.lastIngestedCount || 0),
+      lastBridgedAnalyticsCount: Number(parsed.lastBridgedAnalyticsCount || 0),
+      lastError: typeof parsed.lastError === "string" ? parsed.lastError : null,
+    };
+  } catch {
+    return { ...DEFAULT_VIATOR_POLLER_HEALTH_STATE };
+  }
+}
+
+export async function writeViatorOutcomePollerHealthState(
+  state: ViatorOutcomePollerHealthState,
+  actor = "cron:analytics_process",
+): Promise<void> {
+  const nowIso = state.lastPolledAt || new Date().toISOString();
+  const exec = await getAnalyticsExecutor();
+  await exec.query(
+    `INSERT INTO dcc_analytics_runtime_controls (control_key, bool_value, str_value, updated_by, updated_at)
+     VALUES ('viator_outcome_poller_state', $1, $2, $3, $4::timestamptz)
+     ON CONFLICT (control_key) DO UPDATE SET
+       bool_value = excluded.bool_value,
+       str_value = excluded.str_value,
+       updated_by = excluded.updated_by,
+       updated_at = excluded.updated_at`,
+    [state.status === "connected", JSON.stringify(state), actor, nowIso],
+  );
+}
+
 export async function enqueueNormalizedAnalyticsBatch(params: {
   records: NormalizedAnalyticsRecord[];
   maxQueueDepth?: number;

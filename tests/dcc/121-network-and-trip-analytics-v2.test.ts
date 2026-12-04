@@ -37,7 +37,9 @@ import {
 } from "@/lib/dcc/analytics/reporting";
 import { OPTIONS as collectOptions, POST as collectPost } from "@/app/api/v2/analytics/collect/route";
 import { GET as adminReportGet } from "@/app/api/admin/analytics/report/route";
+import { pollAndBridgeViatorOutcomes } from "@/app/api/internal/analytics/process/route";
 import { GET as goOutGet } from "@/app/go/out/route";
+import { resetCommercialMemoryStoreForTests } from "@/lib/dcc/commerce";
 import { buildUnifiedPortfolioFunnelReport } from "@/lib/dcc/commerce/portfolioFunnelReport";
 import type { DurableLedgerState } from "@/lib/dcc/storage/durableTransactionalStore";
 
@@ -2145,5 +2147,261 @@ describe("121 — DCC Network Traffic & Trip-Lifecycle Analytics v2", () => {
     assert.equal(prev.clicksAndIntentExcludingExplicitInteraction, 1);
     assert.equal(prev.savedPlanChangesEvents, 1);
     assert.equal(prev.sessionBackedProviderHandoffs, 1);
+  });
+
+  test("121l. Cruise Promenade Viator poller bridges outcomes to analytics v2, settles commissions without double-counting, reconciles cancellations, and separates GYG/FH status", async () => {
+    resetTestSqliteStore();
+    resetCommercialMemoryStoreForTests();
+
+    const cpServerHeaders = new Headers({
+      host: "cruisepromenade.com",
+      origin: "https://cruisepromenade.com",
+      "x-dcc-internal-secret": "test-internal-secret-121",
+      "user-agent":
+        "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 Chrome/131.0 Safari/537.36",
+      "accept-language": "en-US,en;q=0.9",
+    });
+
+    // 1. Emit CP trip + Viator handoff + QA Viator handoff
+    await collectAnalyticsRawPayload({
+      rawBodyText: JSON.stringify({
+        deliveryId: "dlv_121l_cp_handoffs",
+        events: [
+          {
+            logicalEventId: "evt_121l_pv_1",
+            eventType: "page_viewed",
+            occurredAt: "2026-12-04T11:00:00.000Z",
+            site: "cruisepromenade",
+            environment: "production",
+            browserSeed: "bseed_121l_org",
+            sessionId: "sess_121l_org",
+            path: "/hosted-cruises/sixthman",
+            contentFamily: "hosted_group",
+          },
+          {
+            logicalEventId: "evt_121l_persisted",
+            eventType: "trip_persisted",
+            occurredAt: "2026-12-04T11:02:00.000Z",
+            site: "cruisepromenade",
+            environment: "production",
+            browserSeed: "bseed_121l_org",
+            sessionId: "sess_121l_org",
+            tripIdentifier: "CPPLAN121L",
+            contentFamily: "hosted_group",
+            partyHeadcountTotal: 2,
+          },
+          {
+            logicalEventId: "evt_121l_handoff_prod",
+            eventType: "seller_handoff_initiated",
+            occurredAt: "2026-12-04T11:05:00.000Z",
+            site: "cruisepromenade",
+            environment: "production",
+            browserSeed: "bseed_121l_org",
+            sessionId: "sess_121l_org",
+            tripIdentifier: "CPPLAN121L",
+            handoffId: "hndf_cp_viator_121l",
+            clickId: "clk_cp_viator_121l",
+            provider: "viator",
+            productCode: "7090P9",
+            contentFamily: "hosted_group",
+          },
+          {
+            logicalEventId: "evt_121l_handoff_qa",
+            eventType: "seller_handoff_initiated",
+            occurredAt: "2026-12-04T11:06:00.000Z",
+            site: "cruisepromenade",
+            environment: "production",
+            handoffId: "hndf_cp_qa_121l",
+            provider: "viator",
+            productCode: "7090P9",
+            isTest: true,
+          },
+        ],
+      }),
+      headers: cpServerHeaders,
+    });
+    await runAnalyticsWorker({ nowMs: Date.parse("2026-12-04T11:10:00.000Z") });
+
+    // 2. First poll: 0 Viator bookings, verifies initialModifiedSince & connected 0-booking state when all handoffs are Viator
+    let capturedInitialModifiedSince: string | undefined;
+    const emptyPoll = await pollAndBridgeViatorOutcomes({
+      customFetchPage: async ({ cursor, modifiedSince }) => {
+        assert.equal(cursor, undefined);
+        capturedInitialModifiedSince = modifiedSince;
+        return { nextCursor: "cursor_121l_p1", bookings: [] };
+      },
+    });
+    assert.equal(emptyPoll.status, "ok");
+    assert.equal(capturedInitialModifiedSince, "2025-10-01T00:00:00Z");
+
+    const zeroBookingsReport = await buildNetworkAndTripAnalyticsReport({
+      environment: "production",
+      siteId: "cruisepromenade",
+      startIso: "2026-12-04T10:00:00.000Z",
+      endIso: "2026-12-04T13:00:00.000Z",
+      bypassCache: true,
+    });
+    assert.equal(zeroBookingsReport.commercialOutcomeFeeds?.viator.status, "connected");
+    assert.equal(zeroBookingsReport.commercialOutcomeFeeds?.viator.verifiedBookingsInWindow, 0);
+    assert.equal(
+      zeroBookingsReport.commercialOutcomeFeeds?.getyourguide.status,
+      "click_only_not_connected",
+    );
+    const cpZeroRow = zeroBookingsReport.sites.find((s) => s.siteId === "cruisepromenade");
+    assert.equal(cpZeroRow?.confirmedBookings, 0);
+    assert.equal(cpZeroRow?.verifiedCommissionsUsd, 0);
+
+    // 3. Add a GetYourGuide click: with an unconnected provider handoff present and 0 bookings,
+    // overall site confirmedBookings must stay "unavailable" while Viator feed explicitly reports 0!
+    await collectAnalyticsRawPayload({
+      rawBodyText: JSON.stringify({
+        events: [
+          {
+            logicalEventId: "evt_121l_handoff_gyg",
+            eventType: "seller_handoff_initiated",
+            occurredAt: "2026-12-04T11:15:00.000Z",
+            site: "cruisepromenade",
+            environment: "production",
+            browserSeed: "bseed_121l_org",
+            sessionId: "sess_121l_org",
+            handoffId: "hndf_cp_gyg_121l",
+            provider: "getyourguide",
+            contentFamily: "hosted_group",
+          },
+        ],
+      }),
+      headers: cpServerHeaders,
+    });
+    await runAnalyticsWorker({ nowMs: Date.parse("2026-12-04T11:20:00.000Z") });
+
+    const mixedZeroReport = await buildNetworkAndTripAnalyticsReport({
+      environment: "production",
+      siteId: "cruisepromenade",
+      startIso: "2026-12-04T10:00:00.000Z",
+      endIso: "2026-12-04T13:00:00.000Z",
+      bypassCache: true,
+    });
+    assert.equal(mixedZeroReport.sites[0]?.confirmedBookings, "unavailable");
+    assert.equal(mixedZeroReport.commercialOutcomeFeeds?.viator.verifiedBookingsInWindow, 0);
+
+    // 4. Multi-page Viator poll: page 1 has BOOKING_CONFIRMED for prod + QA; page 2 drains cleanly
+    let pagesFetched = 0;
+    const confirmPoll = await pollAndBridgeViatorOutcomes({
+      customFetchPage: async ({ cursor }) => {
+        pagesFetched += 1;
+        if (cursor === "cursor_121l_p1") {
+          return {
+            nextCursor: "cursor_121l_p2",
+            bookings: [
+              {
+                bookingRef: "BR-CP-PROD-121L",
+                eventType: "BOOKING_CONFIRMED",
+                lastUpdated: "2026-12-04T11:30:00.000Z",
+                campaign: "cp_port_day_reykjavik_7090P9_TG1__hndf_cp_viator_121l",
+                bookedItem: { productCode: "7090P9", travelDate: "2027-02-22" },
+                bookingValue: 250,
+                estimatedCommission: 20,
+                currency: "USD",
+              },
+              {
+                bookingRef: "BR-CP-QA-121L",
+                eventType: "BOOKING_CONFIRMED",
+                lastUpdated: "2026-12-04T11:31:00.000Z",
+                campaign: "cp_qa__hndf_cp_qa_121l",
+                bookingValue: 250,
+                estimatedCommission: 20,
+                currency: "USD",
+              },
+            ],
+          };
+        }
+        return { bookings: [] };
+      },
+    });
+    assert.equal(confirmPoll.status, "ok");
+    assert.equal(pagesFetched, 2);
+    assert.equal(confirmPoll.bridgedQueuedCount, 2);
+    await runAnalyticsWorker({ nowMs: Date.parse("2026-12-04T11:35:00.000Z") });
+
+    const confirmedReport = await buildNetworkAndTripAnalyticsReport({
+      environment: "production",
+      siteId: "cruisepromenade",
+      startIso: "2026-12-04T10:00:00.000Z",
+      endIso: "2026-12-04T13:00:00.000Z",
+      bypassCache: true,
+    });
+    // Prod booking counted (QA excluded!), estimated commission NOT inflated into verified commissions ($0 until settled)
+    assert.equal(confirmedReport.sites[0]?.confirmedBookings, 1);
+    assert.equal(confirmedReport.sites[0]?.verifiedCommissionsUsd, 0);
+    assert.equal(confirmedReport.downstreamTrackSeparation?.confirmedBookings.confirmedEvents, 1);
+    assert.equal(confirmedReport.downstreamTrackSeparation?.confirmedBookings.distinctSessions, 1);
+    assert.equal(confirmedReport.tripLifecycle?.milestones.stage10_confirmedOutcome, 1);
+
+    // 5. Settlement poll (`COMMISSION_RECONCILED` for same bookingRef): updates commission to $21.50 WITHOUT double-counting confirmedBookings!
+    const settlePoll = await pollAndBridgeViatorOutcomes({
+      customFetchPage: async () => ({
+        bookings: [
+          {
+            bookingRef: "BR-CP-PROD-121L",
+            eventType: "COMMISSION_RECONCILED",
+            lastUpdated: "2026-12-04T12:00:00.000Z",
+            campaign: "cp_port_day_reykjavik_7090P9_TG1__hndf_cp_viator_121l",
+            paidCommission: 21.5,
+            currency: "USD",
+          },
+        ],
+      }),
+    });
+    assert.equal(settlePoll.status, "ok");
+    assert.equal(settlePoll.analyticsBridge?.updatedExistingBookingsCount, 1);
+
+    const settledReport = await buildNetworkAndTripAnalyticsReport({
+      environment: "production",
+      siteId: "cruisepromenade",
+      startIso: "2026-12-04T10:00:00.000Z",
+      endIso: "2026-12-04T13:00:00.000Z",
+      bypassCache: true,
+    });
+    assert.equal(settledReport.sites[0]?.confirmedBookings, 1);
+    assert.equal(settledReport.sites[0]?.verifiedCommissionsUsd, 21.5);
+    assert.equal(
+      settledReport.financialOutcomesSeparation?.verifiedAffiliateCommissionsUsd,
+      21.5,
+    );
+    assert.equal(
+      settledReport.commercialOutcomeFeeds?.viator.verifiedCommissionsUsdInWindow,
+      21.5,
+    );
+
+    // 6. Supplier cancellation poll: transitions the booking to cancelled, removes commission, and resets Stage 10
+    await pollAndBridgeViatorOutcomes({
+      customFetchPage: async () => ({
+        bookings: [
+          {
+            bookingRef: "BR-CP-PROD-121L",
+            eventType: "CANCELLATION",
+            lastUpdated: "2026-12-04T12:30:00.000Z",
+            campaign: "cp_port_day_reykjavik_7090P9_TG1__hndf_cp_viator_121l",
+          },
+        ],
+      }),
+    });
+
+    const cancelledReport = await buildNetworkAndTripAnalyticsReport({
+      environment: "production",
+      siteId: "cruisepromenade",
+      startIso: "2026-12-04T10:00:00.000Z",
+      endIso: "2026-12-04T13:00:00.000Z",
+      bypassCache: true,
+    });
+    assert.equal(
+      cancelledReport.downstreamTrackSeparation?.confirmedBookings.confirmedEvents,
+      0,
+    );
+    assert.equal(
+      cancelledReport.downstreamTrackSeparation?.confirmedBookings.cancelledOrRefundedEvents,
+      1,
+    );
+    assert.equal(cancelledReport.tripLifecycle?.milestones.stage10_confirmedOutcome, 0);
   });
 });

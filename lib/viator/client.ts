@@ -103,7 +103,11 @@ export type ViatorClient = {
   checkAmendment(bookingReference: string): Promise<unknown>;
   quoteAmendment(input: Record<string, unknown>): Promise<unknown>;
   amendBooking(quoteReference: string, input?: Record<string, unknown>): Promise<unknown>;
-  getBookingsModifiedSince(input?: { cursor?: string; modifiedSince?: string }): Promise<unknown>;
+  getBookingsModifiedSince(input?: {
+    cursor?: string;
+    modifiedSince?: string;
+    count?: number;
+  }): Promise<unknown>;
   acknowledgeBookingsModifiedSince(input: Record<string, unknown>): Promise<unknown>;
   getProductReviews(productCode: string, body?: Record<string, unknown>): Promise<ViatorReview[]>;
   probeCapabilities(): Promise<Record<string, string>>;
@@ -438,13 +442,19 @@ export function getViatorClient(): ViatorClient {
       });
     },
 
-    async getBookingsModifiedSince(input: { cursor?: string; modifiedSince?: string } = {}) {
+    async getBookingsModifiedSince(
+      input: { cursor?: string; modifiedSince?: string; count?: number } = {},
+    ) {
       const params = new URLSearchParams();
       if (typeof input.cursor === "string" && input.cursor.trim().length > 0) {
         params.set("cursor", input.cursor.trim());
       }
       if (typeof input.modifiedSince === "string" && input.modifiedSince.trim().length > 0) {
         params.set("modified-since", input.modifiedSince.trim());
+      }
+      if (typeof input.count === "number" && Number.isFinite(input.count)) {
+        const clamped = Math.max(1, Math.min(50, Math.floor(input.count)));
+        params.set("count", String(clamped));
       }
       const suffix = params.toString() ? `?${params.toString()}` : "";
       return request(`/bookings/modified-since${suffix}`);

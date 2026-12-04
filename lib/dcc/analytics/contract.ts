@@ -178,9 +178,9 @@ export const ANALYTICS_SITE_REGISTRY: readonly AnalyticsSiteRegistryEntry[] = [
     instrumentationTier: "v2_end_to_end",
     pageviewCollectionWired: true,
     residency: "cruisepromenade (dedicated repo)",
-    redirectAndSourceNotes: "v2 client + 10-stage server lifecycle + durable outbox; Nov 19 GSC export attached.",
+    redirectAndSourceNotes: "v2 client + 10-stage server lifecycle + durable outbox; Viator modified-since booking reconciliation is wired to the hourly analytics cron when API credentials and reporting access are configured. GetYourGuide and FareHarbor outcomes still require their own connected partner feeds.",
     externalSourcesStatus: { ga4: "unavailable", gsc: "snapshot_attached_2026_11_19", vercelWebAnalytics: "unavailable" },
-    outcomeFeedMode: "click_level_only",
+    outcomeFeedMode: "modified_since_poller",
   },
   {
     siteId: "resortpromenade",
@@ -834,6 +834,9 @@ export const AnalyticsIngestEventSchema = z.object({
   // First-party browser/session seeds (hashed server-side into reportingSubjectId; never raw PII)
   browserSeed: z.string().min(6).max(128).optional(),
   sessionId: z.string().min(4).max(128).optional(),
+  // Precomputed subject/session keys accepted ONLY from server-authenticated outcome bridges
+  reportingSubjectId: z.string().regex(/^rsub_v\d+_[a-f0-9]{16,64}$/).optional(),
+  sessionKey: z.string().regex(/^(?:a|r)sess_v\d+_[a-f0-9]{16,64}$/).optional(),
   navigationType: z.enum(["initial_load", "spa_route_change", "reload", "server_action"]).optional(),
 
   // Page & attribution context

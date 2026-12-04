@@ -3106,11 +3106,15 @@ export async function pollViatorModifiedSinceWithCheckpoint(options?: {
   pollerId?: string;
   providerAccount?: string;
   overrideCursor?: string | null;
+  initialModifiedSince?: string;
+  maxPages?: number;
+  count?: number;
   leaseDurationMs?: number;
   simulatedLeaseConflictHolderId?: string;
   customFetchPage?: (args: {
     cursor?: string;
     modifiedSince?: string;
+    count?: number;
   }) => Promise<Record<string, unknown>>;
 }): Promise<ViatorPollerRunResult> {
   assertCommerceTestDatabaseSafe();
@@ -3158,111 +3162,151 @@ export async function pollViatorModifiedSinceWithCheckpoint(options?: {
 
   const startingCursor =
     options?.overrideCursor !== undefined ? options.overrideCursor : lease.currentCursor;
+  const maxPages = Math.max(1, Math.min(25, Math.floor(options?.maxPages ?? 1)));
 
   try {
-    const rawResponse = (options?.customFetchPage
-      ? await options.customFetchPage({
-          cursor: startingCursor ?? undefined,
-        })
-      : await getViatorClient().getBookingsModifiedSince({
-          cursor: startingCursor ?? undefined,
-        })) as Record<string, unknown>;
-
-    const rawItems = Array.isArray(rawResponse?.bookings)
-      ? (rawResponse.bookings as ViatorBookingModifiedEventItem[])
-      : Array.isArray(rawResponse?.events)
-        ? (rawResponse.events as ViatorBookingModifiedEventItem[])
-        : Array.isArray(rawResponse?.items)
-          ? (rawResponse.items as ViatorBookingModifiedEventItem[])
-          : [];
-
-    const nextCursor =
-      typeof rawResponse?.nextCursor === "string" && rawResponse.nextCursor.trim().length > 0
-        ? rawResponse.nextCursor.trim()
-        : typeof rawResponse?.cursor === "string" && rawResponse.cursor.trim().length > 0
-          ? rawResponse.cursor.trim()
-          : startingCursor;
-
     const outcomes: CommercialOutcomeRecord[] = [];
+    let fetchedCount = 0;
     let ingestedCount = 0;
     let deduplicatedCount = 0;
     let matchedCount = 0;
     let unmatchedCount = 0;
+    let activeCursor: string | null = startingCursor ?? null;
 
-    for (const item of rawItems) {
-      const bookingRef = String(item.bookingRef || item.transactionRef || "").trim();
-      const eventType = String(item.eventType || item.status || "").trim().toUpperCase();
-      if (!bookingRef || !eventType) continue;
-      const providerEventTime =
-        typeof item.lastUpdated === "string"
-          ? item.lastUpdated
-          : typeof item.createdAt === "string"
-            ? item.createdAt
-            : null;
-
-      const campaignValue =
-        [
-          item.campaignValue,
-          (item as Record<string, unknown>)["campaign-value"],
-          item.campaign,
-          item.partnerBookingRef,
-          (item.bookedItem as Record<string, unknown> | undefined)?.campaignValue,
-        ]
-          .find((value): value is string => typeof value === "string" && Boolean(value.trim()))
-          ?.trim() ?? null;
-
-      const currency = typeof item.currency === "string" ? item.currency : "USD";
-      const bookingValueAmount =
-        typeof item.bookingValue === "number"
-          ? item.bookingValue
-          : typeof item.totalPrice === "number"
-            ? item.totalPrice
-            : null;
-      const estimatedCommissionAmount =
-        typeof item.estimatedCommission === "number" ? item.estimatedCommission : null;
-      const paidCommissionAmount =
-        typeof item.paidCommission === "number" ? item.paidCommission : null;
-
-      const outcome = await recordCommercialOutcome({
-        reporterClientId: "viator_modified_since_poller",
-        reporterProvenance: "viator_modified_since_poller",
-        provider: "viator",
-        providerAccount,
-        providerBookingRef: bookingRef,
-        eventType,
-        providerEventTime,
-        handoffId: typeof item.handoffId === "string" ? item.handoffId : null,
-        campaignOrRefValue: campaignValue,
-        bookedProductCode: item.bookedItem?.productCode ?? item.productCode ?? null,
-        bookedDate: item.bookedItem?.travelDate ?? item.travelDate ?? null,
-        bookedOption: item.bookedItem?.productOptionCode ?? item.tourGradeCode ?? null,
-        bookedPartySize:
-          typeof item.partySize === "number"
-            ? item.partySize
-            : typeof item.travelerCount === "number"
-              ? item.travelerCount
-              : null,
-        bookingValueAmount,
-        bookingValueCurrency: bookingValueAmount !== null ? currency : null,
-        estimatedCommissionAmount,
-        estimatedCommissionCurrency: estimatedCommissionAmount !== null ? currency : null,
-        paidCommissionAmount,
-        paidCommissionCurrency: paidCommissionAmount !== null ? currency : null,
-        cancellationReason:
-          typeof item.cancellationReason === "string" ? item.cancellationReason : null,
-        rawPayload: item as Record<string, unknown>,
-      });
-
-      outcomes.push(outcome);
-      if (outcome.duplicateDelivery) {
-        deduplicatedCount += 1;
-      } else {
-        ingestedCount += 1;
+    for (let pageIdx = 0; pageIdx < maxPages; pageIdx += 1) {
+      const fetchArgs: { cursor?: string; modifiedSince?: string; count?: number } = {
+        cursor: activeCursor ?? undefined,
+      };
+      if (!activeCursor && options?.initialModifiedSince) {
+        fetchArgs.modifiedSince = options.initialModifiedSince;
       }
-      if (outcome.reconciliationStatus === "matched") {
-        matchedCount += 1;
+      if (typeof options?.count === "number") {
+        fetchArgs.count = options.count;
+      }
+
+      const rawResponse = (options?.customFetchPage
+        ? await options.customFetchPage(fetchArgs)
+        : await getViatorClient().getBookingsModifiedSince(fetchArgs)) as Record<string, unknown>;
+
+      const rawItems = Array.isArray(rawResponse?.bookings)
+        ? (rawResponse.bookings as ViatorBookingModifiedEventItem[])
+        : Array.isArray(rawResponse?.events)
+          ? (rawResponse.events as ViatorBookingModifiedEventItem[])
+          : Array.isArray(rawResponse?.items)
+            ? (rawResponse.items as ViatorBookingModifiedEventItem[])
+            : [];
+
+      fetchedCount += rawItems.length;
+
+      const pageNextCursor =
+        typeof rawResponse?.nextCursor === "string" && rawResponse.nextCursor.trim().length > 0
+          ? rawResponse.nextCursor.trim()
+          : typeof rawResponse?.cursor === "string" && rawResponse.cursor.trim().length > 0
+            ? rawResponse.cursor.trim()
+            : null;
+
+      for (const item of rawItems) {
+        const bookingRef = String(item.bookingRef || item.transactionRef || "").trim();
+        const eventType = String(item.eventType || item.status || "").trim().toUpperCase();
+        if (!bookingRef || !eventType) continue;
+        const providerEventTime =
+          typeof item.lastUpdated === "string"
+            ? item.lastUpdated
+            : typeof item.createdAt === "string"
+              ? item.createdAt
+              : null;
+
+        const itemRec = item as Record<string, unknown>;
+        const pricingInfo = (itemRec.pricingInfo || {}) as Record<string, unknown>;
+        const campaignValue =
+          [
+            item.campaignValue,
+            itemRec["campaign-value"],
+            item.campaign,
+            item.partnerBookingRef,
+            (item.bookedItem as Record<string, unknown> | undefined)?.campaignValue,
+          ]
+            .find((value): value is string => typeof value === "string" && Boolean(value.trim()))
+            ?.trim() ?? null;
+
+        const currency =
+          typeof item.currency === "string"
+            ? item.currency
+            : typeof pricingInfo.currency === "string"
+              ? pricingInfo.currency
+              : "USD";
+        const bookingValueAmount =
+          typeof item.bookingValue === "number"
+            ? item.bookingValue
+            : typeof item.totalPrice === "number"
+              ? item.totalPrice
+              : typeof pricingInfo.partnerTotalPrice === "number"
+                ? pricingInfo.partnerTotalPrice
+                : null;
+        const estimatedCommissionAmount =
+          typeof item.estimatedCommission === "number"
+            ? item.estimatedCommission
+            : typeof itemRec.commission === "number" && eventType !== "COMMISSION_RECONCILED"
+              ? (itemRec.commission as number)
+              : null;
+        const paidCommissionAmount =
+          typeof item.paidCommission === "number"
+            ? item.paidCommission
+            : typeof itemRec.partnerCommission === "number"
+              ? (itemRec.partnerCommission as number)
+              : typeof itemRec.commission === "number" && eventType === "COMMISSION_RECONCILED"
+                ? (itemRec.commission as number)
+                : null;
+
+        const outcome = await recordCommercialOutcome({
+          reporterClientId: "viator_modified_since_poller",
+          reporterProvenance: "viator_modified_since_poller",
+          provider: "viator",
+          providerAccount,
+          providerBookingRef: bookingRef,
+          eventType,
+          providerEventTime,
+          handoffId: typeof item.handoffId === "string" ? item.handoffId : null,
+          campaignOrRefValue: campaignValue,
+          bookedProductCode: item.bookedItem?.productCode ?? item.productCode ?? null,
+          bookedDate: item.bookedItem?.travelDate ?? item.travelDate ?? null,
+          bookedOption: item.bookedItem?.productOptionCode ?? item.tourGradeCode ?? null,
+          bookedPartySize:
+            typeof item.partySize === "number"
+              ? item.partySize
+              : typeof item.travelerCount === "number"
+                ? item.travelerCount
+                : null,
+          bookingValueAmount,
+          bookingValueCurrency: bookingValueAmount !== null ? currency : null,
+          estimatedCommissionAmount,
+          estimatedCommissionCurrency: estimatedCommissionAmount !== null ? currency : null,
+          paidCommissionAmount,
+          paidCommissionCurrency: paidCommissionAmount !== null ? currency : null,
+          cancellationReason:
+            typeof item.cancellationReason === "string" ? item.cancellationReason : null,
+          rawPayload: item as Record<string, unknown>,
+        });
+
+        outcomes.push(outcome);
+        if (outcome.duplicateDelivery) {
+          deduplicatedCount += 1;
+        } else {
+          ingestedCount += 1;
+        }
+        if (outcome.reconciliationStatus === "matched") {
+          matchedCount += 1;
+        } else {
+          unmatchedCount += 1;
+        }
+      }
+
+      if (pageNextCursor && pageNextCursor !== activeCursor) {
+        activeCursor = pageNextCursor;
+        // Stop draining further pages once Viator returns an empty page or no nextCursor
+        if (rawItems.length === 0) break;
       } else {
-        unmatchedCount += 1;
+        break;
       }
     }
 
@@ -3271,7 +3315,7 @@ export async function pollViatorModifiedSinceWithCheckpoint(options?: {
       provider: "viator",
       providerAccount,
       holderId,
-      nextCursor: nextCursor ?? startingCursor ?? null,
+      nextCursor: activeCursor ?? startingCursor ?? null,
       ingestedCount,
       deduplicatedCount,
     });
@@ -3286,7 +3330,7 @@ export async function pollViatorModifiedSinceWithCheckpoint(options?: {
       previousCursor: startingCursor ?? null,
       nextCursor: committedCheckpoint.cursorValue,
       cursorAdvanced: committedCheckpoint.cursorValue !== (startingCursor ?? null),
-      fetchedCount: rawItems.length,
+      fetchedCount,
       ingestedCount,
       deduplicatedCount,
       matchedCount,
