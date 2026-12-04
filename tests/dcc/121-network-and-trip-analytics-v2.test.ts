@@ -1909,4 +1909,181 @@ describe("121 — DCC Network Traffic & Trip-Lifecycle Analytics v2", () => {
     assert.equal(rpReport.tripLifecycle?.milestones.stage3_tripPersisted, 1);
     assert.equal(rpReport.tripLifecycle?.milestones.stage9_sellerHandoffInitiated, 1);
   });
+
+  test("121k. Matched prior-window comparison and hosted_port_meetup_checkin_created Track 2 routing", async () => {
+    resetTestSqliteStore();
+
+    const cpHeaders = new Headers({
+      host: "cruisepromenade.com",
+      origin: "https://cruisepromenade.com",
+      "accept-language": "en-US,en;q=0.9",
+      "user-agent":
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36",
+    });
+
+    // Prior 24h window: [2026-12-02T10:00:00Z, 2026-12-03T10:00:00Z)
+    // Current 24h window: [2026-12-03T10:00:00Z, 2026-12-04T10:00:00Z]
+    const collectRes = await collectAnalyticsRawPayload({
+      rawBodyText: JSON.stringify({
+        deliveryId: "dlv_121k_windows",
+        events: [
+          // Prior window: 1 single-view browser, 1 explicit_interaction, 1 excursion click, 1 self-claim, 1 handoff
+          {
+            logicalEventId: "evt_prev_pv_1",
+            eventType: "page_viewed",
+            occurredAt: "2026-12-02T14:00:00.000Z",
+            site: "cruisepromenade",
+            environment: "production",
+            browserSeed: "bseed_prev_1",
+            sessionId: "sess_prev_1",
+            path: "/hosted-cruises/sixthman",
+            landingPath: "/hosted-cruises/sixthman",
+            contentFamily: "hosted_group",
+          },
+          {
+            logicalEventId: "evt_prev_exp_1",
+            eventType: "guide_engaged",
+            subMilestone: "explicit_interaction",
+            occurredAt: "2026-12-02T14:01:00.000Z",
+            site: "cruisepromenade",
+            environment: "production",
+            browserSeed: "bseed_prev_1",
+            sessionId: "sess_prev_1",
+            path: "/hosted-cruises/sixthman",
+            contentFamily: "hosted_group",
+          },
+          {
+            logicalEventId: "evt_prev_exc_1",
+            eventType: "guide_engaged",
+            subMilestone: "hosted_excursion_click",
+            occurredAt: "2026-12-02T14:02:00.000Z",
+            site: "cruisepromenade",
+            environment: "production",
+            browserSeed: "bseed_prev_1",
+            sessionId: "sess_prev_1",
+            path: "/hosted-cruises/sixthman",
+            contentFamily: "hosted_group",
+          },
+          {
+            logicalEventId: "evt_prev_claim_1",
+            eventType: "guide_engaged",
+            subMilestone: "sailing_self_claim_created",
+            occurredAt: "2026-12-02T14:03:00.000Z",
+            site: "cruisepromenade",
+            environment: "production",
+            browserSeed: "bseed_prev_1",
+            sessionId: "sess_prev_1",
+            path: "/hosted-cruises/sixthman",
+            contentFamily: "hosted_group",
+          },
+          {
+            logicalEventId: "evt_prev_handoff_1",
+            eventType: "seller_handoff_initiated",
+            subMilestone: "hosted_port_day_product_click",
+            provider: "viator",
+            occurredAt: "2026-12-02T14:04:00.000Z",
+            site: "cruisepromenade",
+            environment: "production",
+            browserSeed: "bseed_prev_1",
+            sessionId: "sess_prev_1",
+            path: "/hosted-cruises/sixthman",
+            contentFamily: "hosted_group",
+          },
+          // Current window: 1 multi-view browser (2 hosted_group pageviews), 2 explicit_interaction, 1 meetup check-in created, 1 meetup check-in removed
+          {
+            logicalEventId: "evt_curr_pv_1",
+            eventType: "page_viewed",
+            occurredAt: "2026-12-03T15:00:00.000Z",
+            site: "cruisepromenade",
+            environment: "production",
+            browserSeed: "bseed_curr_1",
+            sessionId: "sess_curr_1",
+            path: "/hosted-cruises/templeton-tours",
+            landingPath: "/hosted-cruises/templeton-tours",
+            contentFamily: "hosted_group",
+          },
+          {
+            logicalEventId: "evt_curr_pv_2",
+            eventType: "page_viewed",
+            occurredAt: "2026-12-03T15:02:00.000Z",
+            site: "cruisepromenade",
+            environment: "production",
+            browserSeed: "bseed_curr_1",
+            sessionId: "sess_curr_1",
+            path: "/hosted-cruises/templeton-tours/journeys-of-paul",
+            landingPath: "/hosted-cruises/templeton-tours",
+            contentFamily: "hosted_group",
+          },
+          {
+            logicalEventId: "evt_curr_exp_1",
+            eventType: "guide_engaged",
+            subMilestone: "explicit_interaction",
+            occurredAt: "2026-12-03T15:03:00.000Z",
+            site: "cruisepromenade",
+            environment: "production",
+            browserSeed: "bseed_curr_1",
+            sessionId: "sess_curr_1",
+            path: "/hosted-cruises/templeton-tours/journeys-of-paul",
+            contentFamily: "hosted_group",
+          },
+          {
+            logicalEventId: "evt_curr_checkin_add",
+            eventType: "guide_engaged",
+            subMilestone: "hosted_port_meetup_checkin_created",
+            occurredAt: "2026-12-03T15:04:00.000Z",
+            site: "cruisepromenade",
+            environment: "production",
+            browserSeed: "bseed_curr_1",
+            sessionId: "sess_curr_1",
+            path: "/hosted-cruises/templeton-tours/journeys-of-paul",
+            contentFamily: "hosted_group",
+          },
+          {
+            logicalEventId: "evt_curr_checkin_undo",
+            eventType: "guide_engaged",
+            subMilestone: "hosted_port_meetup_checkin_removed",
+            occurredAt: "2026-12-03T15:05:00.000Z",
+            site: "cruisepromenade",
+            environment: "production",
+            browserSeed: "bseed_curr_1",
+            sessionId: "sess_curr_1",
+            path: "/hosted-cruises/templeton-tours/journeys-of-paul",
+            contentFamily: "hosted_group",
+          },
+        ],
+      }),
+      headers: cpHeaders,
+    });
+    assert.equal(collectRes.queuedCount, 10);
+    await runAnalyticsWorker({ nowMs: Date.parse("2026-12-04T10:05:00.000Z") });
+
+    const report = await buildNetworkAndTripAnalyticsReport({
+      environment: "production",
+      windowPreset: "24h",
+      startIso: "2026-12-03T10:00:00.000Z",
+      endIso: "2026-12-04T10:00:00.000Z",
+      bypassCache: true,
+    });
+
+    // Current window: 1 multi-view ID, 2 hosted_group pv, 1 savedPlanChanges (`hosted_port_meetup_checkin_created`), 2 clicksAndIntent (`explicit_interaction` + `hosted_port_meetup_checkin_removed`)
+    assert.equal(report.trafficSummary?.multiPageviewBrowserIds, 1);
+    assert.equal(report.downstreamTrackSeparation?.savedPlanChanges.observedEvents, 1);
+    assert.equal(report.downstreamTrackSeparation?.clicksAndIntent.observedEvents, 2);
+
+    // Prior window comparison (`[2026-12-02T10:00:00.000Z, 2026-12-03T10:00:00.000Z)`)
+    const prev = report.previousWindowComparison!;
+    assert.ok(prev, "Expected matched previousWindowComparison in report");
+    assert.equal(prev.startIso, "2026-12-02T10:00:00.000Z");
+    assert.equal(prev.endIso, "2026-12-03T10:00:00.000Z");
+    assert.equal(prev.durationHours, 24);
+    assert.equal(prev.observedBrowsers, 1);
+    assert.equal(prev.singlePageviewBrowserIds, 1);
+    assert.equal(prev.multiPageviewBrowserIds, 0);
+    assert.equal(prev.hostedGroupPageviews, 1);
+    assert.equal(prev.cpInteractionBackedSessions, 1);
+    assert.equal(prev.clicksAndIntentEvents, 2);
+    assert.equal(prev.clicksAndIntentExcludingExplicitInteraction, 1);
+    assert.equal(prev.savedPlanChangesEvents, 1);
+    assert.equal(prev.sessionBackedProviderHandoffs, 1);
+  });
 });

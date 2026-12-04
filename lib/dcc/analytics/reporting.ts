@@ -156,7 +156,7 @@ const DOWNSTREAM_TRACK_CASE_SQL = `CASE
   WHEN (e.event_type = 'trip_draft_started' AND e.is_template_or_hydration = TRUE)
     OR (e.event_type = 'trip_customized' AND (e.is_template_or_hydration = TRUE OR e.is_noop_save = TRUE))
     THEN 'auto_hydration_or_noop'
-  WHEN (e.event_type = 'guide_engaged' AND COALESCE(e.sub_milestone, '') = 'sailing_self_claim_created')
+  WHEN (e.event_type = 'guide_engaged' AND COALESCE(e.sub_milestone, '') IN ('sailing_self_claim_created', 'hosted_port_meetup_checkin_created'))
     OR e.event_type IN (
       'trip_draft_started', 'trip_save_attempted', 'trip_save_succeeded', 'trip_save_failed',
       'trip_persisted', 'trip_customized', 'invitation_shared', 'companion_participated',
@@ -229,6 +229,25 @@ export interface TripLifecycleFunnelReport {
   }>;
 }
 
+export interface PreviousWindowComparisonSummary {
+  startIso: string;
+  endIso: string;
+  durationHours: number;
+  observedBrowsers: number;
+  sessions: number;
+  pageviews: number;
+  singlePageviewBrowserIds: number;
+  multiPageviewBrowserIds: number;
+  cpInteractionBackedSessions: number;
+  hostedGroupPageviews: number;
+  hostedGroupBrowsers: number;
+  clicksAndIntentEvents: number;
+  clicksAndIntentExcludingExplicitInteraction: number;
+  savedPlanChangesEvents: number;
+  sessionBackedProviderHandoffs: number;
+  sessionlessProviderHandoffs: number;
+}
+
 export interface NetworkAndTripAnalyticsReport {
   ok: boolean;
   dataStatus: "live_verified" | "stale_last_good_snapshot" | "unavailable";
@@ -278,6 +297,7 @@ export interface NetworkAndTripAnalyticsReport {
     sellerHandoffsTotal: number;
     honestyDisclosures: string[];
   } | null;
+  previousWindowComparison?: PreviousWindowComparisonSummary | null;
   trafficHygieneAndExclusions: {
     observedBrowserEvents: number;
     knownBotEvents: number;
@@ -421,7 +441,7 @@ export async function buildNetworkAndTripAnalyticsReport(options?: {
           ? effectiveEndIso
           : rawUpperBoundIso;
 
-      const exactCacheKey = `submilestone-tracks-v2|${snapshotFallbackKey}|${lowerBoundIso}|${upperBoundIso}|${watermark.lastQueueSeq}`;
+      const exactCacheKey = `submilestone-tracks-v3|${snapshotFallbackKey}|${lowerBoundIso}|${upperBoundIso}|${watermark.lastQueueSeq}`;
       if (!options?.bypassCache) {
         const cacheRes = await exec.query<{ payload_json: unknown }>(
           "SELECT payload_json FROM dcc_analytics_report_cache WHERE cache_key = $1",
@@ -810,6 +830,136 @@ export async function buildNetworkAndTripAnalyticsReport(options?: {
           distinctBrowsers: confirmedBucket.distinctBrowsers,
           cancelledOrRefundedEvents: cancelledBucket.observedEvents,
         },
+      };
+
+      // 4c. Matched Previous-Window Baseline (`[prevLowerBoundIso, lowerBoundIso)`, disjoint & identical duration)
+      const windowDurationMs = Math.max(
+        60_000,
+        Date.parse(upperBoundIso) - Date.parse(lowerBoundIso),
+      );
+      const prevLowerBoundIso = new Date(
+        Date.parse(lowerBoundIso) - windowDurationMs,
+      ).toISOString();
+      const prevUpperBoundIso = lowerBoundIso;
+
+      const prevPvParams: unknown[] = [environment, prevLowerBoundIso, prevUpperBoundIso];
+      let prevPvWhere =
+        "e.environment = $1 AND e.occurred_at >= $2::timestamptz AND e.occurred_at < $3::timestamptz AND e.event_type = 'page_viewed' AND e.traffic_class = 'observed_browser'";
+      if (siteFilter !== "all") {
+        prevPvParams.push(siteFilter);
+        prevPvWhere += ` AND e.site_id = $${prevPvParams.length}`;
+      }
+      if (familyFilter !== "all") {
+        prevPvParams.push(familyFilter);
+        prevPvWhere += ` AND e.content_family = $${prevPvParams.length}`;
+      }
+
+      const prevAcqRes = await exec.query<{
+        observed_browsers: string | number | null;
+        sessions_cnt: string | number | null;
+        pageviews: string | number | null;
+        hosted_group_pv: string | number | null;
+        hosted_group_browsers: string | number | null;
+      }>(
+        `SELECT COUNT(DISTINCT e.site_id || ':' || e.reporting_subject_id) AS observed_browsers,
+                COUNT(DISTINCT e.site_id || ':' || e.session_key) AS sessions_cnt,
+                COUNT(*) AS pageviews,
+                SUM(CASE WHEN e.content_family = 'hosted_group' THEN 1 ELSE 0 END) AS hosted_group_pv,
+                COUNT(DISTINCT CASE WHEN e.content_family = 'hosted_group' THEN e.site_id || ':' || e.reporting_subject_id END) AS hosted_group_browsers
+         FROM dcc_analytics_events e
+         WHERE ${prevPvWhere}`,
+        prevPvParams,
+      );
+      const prevAcqRow = prevAcqRes.rows[0];
+
+      const prevDepthRes = await exec.query<{
+        single_view_ids: string | number | null;
+        multi_view_ids: string | number | null;
+      }>(
+        `SELECT
+           COALESCE(SUM(CASE WHEN depth.pageviews = 1 THEN 1 ELSE 0 END), 0) AS single_view_ids,
+           COALESCE(SUM(CASE WHEN depth.pageviews > 1 THEN 1 ELSE 0 END), 0) AS multi_view_ids
+         FROM (
+           SELECT e.site_id, e.reporting_subject_id, COUNT(*) AS pageviews
+           FROM dcc_analytics_events e
+           WHERE ${prevPvWhere} AND e.reporting_subject_id IS NOT NULL
+           GROUP BY e.site_id, e.reporting_subject_id
+         ) depth`,
+        prevPvParams,
+      );
+      const prevDepthRow = prevDepthRes.rows[0];
+
+      const prevCpInterRes = await exec.query<{ sessions_cnt: string | number | null }>(
+        `SELECT COUNT(DISTINCT engagement.session_key) AS sessions_cnt
+         FROM dcc_analytics_events engagement
+         WHERE engagement.environment = $1
+           AND engagement.occurred_at >= $2::timestamptz
+           AND engagement.occurred_at < $3::timestamptz
+           AND engagement.site_id = 'cruisepromenade'
+           AND engagement.traffic_class = 'observed_browser'
+           AND engagement.event_type = 'guide_engaged'
+           AND engagement.sub_milestone = 'explicit_interaction'
+           AND engagement.session_key IS NOT NULL
+           AND EXISTS (
+             SELECT 1 FROM dcc_analytics_events e
+             WHERE ${prevPvWhere} AND e.site_id = 'cruisepromenade'
+               AND e.session_key = engagement.session_key
+           )`,
+        prevPvParams,
+      );
+      const prevCpInterRow = prevCpInterRes.rows[0];
+
+      const prevSubParams: unknown[] = [environment, prevLowerBoundIso, prevUpperBoundIso];
+      let prevSubWhere =
+        "e.environment = $1 AND e.occurred_at >= $2::timestamptz AND e.occurred_at < $3::timestamptz " +
+        "AND e.traffic_class NOT IN ('qa_or_synthetic', 'known_bot', 'suspected_automation', 'internal')";
+      if (siteFilter !== "all") {
+        prevSubParams.push(siteFilter);
+        prevSubWhere += ` AND e.site_id = $${prevSubParams.length}`;
+      }
+      if (familyFilter !== "all") {
+        prevSubParams.push(familyFilter);
+        prevSubWhere += ` AND e.content_family = $${prevSubParams.length}`;
+      }
+
+      const prevDownstreamRes = await exec.query<{
+        clicks_total: string | number | null;
+        clicks_excl_explicit: string | number | null;
+        saved_total: string | number | null;
+        handoffs_session_backed: string | number | null;
+        handoffs_sessionless: string | number | null;
+      }>(
+        `SELECT
+           COALESCE(SUM(CASE WHEN (${DOWNSTREAM_TRACK_CASE_SQL}) = 'clicks_and_intent' AND e.traffic_class = 'observed_browser' THEN 1 ELSE 0 END), 0) AS clicks_total,
+           COALESCE(SUM(CASE WHEN (${DOWNSTREAM_TRACK_CASE_SQL}) = 'clicks_and_intent' AND e.traffic_class = 'observed_browser' AND NOT (e.event_type = 'guide_engaged' AND COALESCE(e.sub_milestone, '') = 'explicit_interaction') THEN 1 ELSE 0 END), 0) AS clicks_excl_explicit,
+           COALESCE(SUM(CASE WHEN (${DOWNSTREAM_TRACK_CASE_SQL}) = 'saved_plan_changes' AND e.traffic_class = 'observed_browser' THEN 1 ELSE 0 END), 0) AS saved_total,
+           COALESCE(SUM(CASE WHEN e.event_type = 'seller_handoff_initiated' AND e.traffic_class = 'observed_browser' THEN 1 ELSE 0 END), 0) AS handoffs_session_backed,
+           COALESCE(SUM(CASE WHEN e.event_type = 'seller_handoff_initiated' AND e.traffic_class = 'unclassified_non_pageview' THEN 1 ELSE 0 END), 0) AS handoffs_sessionless
+         FROM dcc_analytics_events e
+         WHERE ${prevSubWhere}`,
+        prevSubParams,
+      );
+      const prevDownstreamRow = prevDownstreamRes.rows[0];
+
+      const previousWindowComparison: PreviousWindowComparisonSummary = {
+        startIso: prevLowerBoundIso,
+        endIso: prevUpperBoundIso,
+        durationHours: Number((windowDurationMs / 3600_000).toFixed(2)),
+        observedBrowsers: Number(prevAcqRow?.observed_browsers || 0),
+        sessions: Number(prevAcqRow?.sessions_cnt || 0),
+        pageviews: Number(prevAcqRow?.pageviews || 0),
+        singlePageviewBrowserIds: Number(prevDepthRow?.single_view_ids || 0),
+        multiPageviewBrowserIds: Number(prevDepthRow?.multi_view_ids || 0),
+        cpInteractionBackedSessions: Number(prevCpInterRow?.sessions_cnt || 0),
+        hostedGroupPageviews: Number(prevAcqRow?.hosted_group_pv || 0),
+        hostedGroupBrowsers: Number(prevAcqRow?.hosted_group_browsers || 0),
+        clicksAndIntentEvents: Number(prevDownstreamRow?.clicks_total || 0),
+        clicksAndIntentExcludingExplicitInteraction: Number(
+          prevDownstreamRow?.clicks_excl_explicit || 0,
+        ),
+        savedPlanChangesEvents: Number(prevDownstreamRow?.saved_total || 0),
+        sessionBackedProviderHandoffs: Number(prevDownstreamRow?.handoffs_session_backed || 0),
+        sessionlessProviderHandoffs: Number(prevDownstreamRow?.handoffs_sessionless || 0),
       };
 
       // 5. Traffic hygiene & per-site runtime collection state within [lowerBoundIso, upperBoundIso]
@@ -1433,11 +1583,12 @@ export async function buildNetworkAndTripAnalyticsReport(options?: {
           sellerHandoffsTotal: totalSellerHandoffs,
           honestyDisclosures: [
             "Pageview-backed browser IDs (`rsub_v1_*`) are first-party pseudonymous IDs, not verified people. Stateless crawlers can generate a new ID per visit; one-view and multi-view counts are behavioral diagnostics, not human counts.",
-            "CP interaction-backed sessions require an explicit click or keyboard action and a pageview in this window. Tracking starts with the new client release; this is a behavioral count, not a verified number of people.",
+            "CP interaction-backed sessions require an explicit click or keyboard action and a pageview in this window. The displayed timestamp is the earliest interaction within the selected window, not global instrumentation start; this is a behavioral count, not a verified number of people.",
             "Cross-domain continuity is reported only where supported via redeemed `dcc_ctx_*` tokens or explicit handoff parameters; unrelated cross-domain or cross-device sessions are never merged.",
             "Uninstrumented properties and inaccessible external sources (GA4, GSC, Vercel Web Analytics, contained WTA) display as `unavailable`, never zero.",
           ],
         },
+        previousWindowComparison,
         trafficHygieneAndExclusions: {
           observedBrowserEvents: hygieneMap.get("observed_browser") || 0,
           knownBotEvents: hygieneMap.get("known_bot") || 0,
@@ -1630,6 +1781,7 @@ export async function buildNetworkAndTripAnalyticsReport(options?: {
       },
       telemetryHealth: null,
       trafficSummary: null,
+      previousWindowComparison: null,
       trafficHygieneAndExclusions: null,
       topLandingPages: [],
       topSourcesAndCampaigns: [],
