@@ -678,7 +678,7 @@ export default function AnalyticsDashboardClient({
               <div className="mt-2 flex flex-wrap gap-x-6 gap-y-1 text-zinc-200">
                 <span>One-view browser IDs: <strong>{renderMetricOrUnavailable(ts.singlePageviewBrowserIds)}</strong></span>
                 <span>Multi-view browser IDs: <strong>{renderMetricOrUnavailable(ts.multiPageviewBrowserIds)}</strong></span>
-                <span>One-view CP planner IDs: <strong>{renderMetricOrUnavailable(ts.singlePageviewCpPlannerIds)}</strong></span>
+                <span>One-view CP <code>/planner*</code> IDs: <strong>{renderMetricOrUnavailable(ts.singlePageviewCpPlannerIds)}</strong></span>
               </div>
               {(report.filters.siteId === "all" || report.filters.siteId === "cruisepromenade") && (
                 <div data-testid="cp-interaction-backed-sessions" className="mt-3 border-t border-amber-300/20 pt-3">
@@ -688,11 +688,106 @@ export default function AnalyticsDashboardClient({
                     One per session with a pageview in this window and an explicit click or keyboard action.
                     Passive readers are not included; automated browsers can still interact. This is not a verified count of people.
                     {ts.cpInteractionMeasurementStartedAt
-                      ? ` First recorded: ${ts.cpInteractionMeasurementStartedAt}.`
-                      : " Collection begins with the new Cruise Promenade release."}
+                      ? ` Earliest in selected window: ${ts.cpInteractionMeasurementStartedAt}.`
+                      : " No explicit interaction recorded in this selected window."}
                   </p>
                 </div>
               )}
+              {report.previousWindowComparison && (() => {
+                const prev = report.previousWindowComparison;
+                const prevMultiPct =
+                  prev.observedBrowsers > 0
+                    ? ((prev.multiPageviewBrowserIds / prev.observedBrowsers) * 100).toFixed(1)
+                    : "0.0";
+                const currMultiPct =
+                  ts.observedBrowsers > 0
+                    ? ((ts.multiPageviewBrowserIds / ts.observedBrowsers) * 100).toFixed(1)
+                    : "0.0";
+                const currHostedPv =
+                  report.byContentFamily.find((f) => f.contentFamily === "hosted_group")?.pageviews ?? 0;
+                const currClicksTotal =
+                  report.downstreamTrackSeparation?.clicksAndIntent.observedEvents ?? 0;
+                const currExplicitEvents =
+                  report.eventSubMilestoneBreakdown
+                    .filter(
+                      (r) =>
+                        r.eventType === "guide_engaged" &&
+                        r.subMilestone === "explicit_interaction",
+                    )
+                    .reduce((acc, r) => acc + r.observedEvents, 0);
+                const currClicksExclExplicit = Math.max(0, currClicksTotal - currExplicitEvents);
+                const currSaved =
+                  report.downstreamTrackSeparation?.savedPlanChanges.observedEvents ?? 0;
+                const currHandoffs =
+                  report.downstreamTrackSeparation?.providerHandoffs.observedEvents ?? 0;
+
+                return (
+                  <div
+                    data-testid="matched-previous-window-comparison"
+                    className="mt-3 border-t border-amber-300/20 pt-3 text-zinc-200"
+                  >
+                    <div className="font-semibold text-cyan-200">
+                      Matched Prior Window Comparison ({prev.startIso.slice(0, 19)}Z →{" "}
+                      {prev.endIso.slice(0, 19)}Z · {prev.durationHours}h)
+                    </div>
+                    <div className="mt-1.5 grid gap-x-6 gap-y-1 sm:grid-cols-2 lg:grid-cols-3">
+                      <span>
+                        Multi-view browser IDs:{" "}
+                        <strong>
+                          {prev.multiPageviewBrowserIds.toLocaleString()} →{" "}
+                          {ts.multiPageviewBrowserIds.toLocaleString()}
+                        </strong>{" "}
+                        <span className="text-zinc-400">
+                          ({prevMultiPct}% → {currMultiPct}%)
+                        </span>
+                      </span>
+                      <span>
+                        Logical pageviews:{" "}
+                        <strong>
+                          {prev.pageviews.toLocaleString()} → {ts.pageviews.toLocaleString()}
+                        </strong>{" "}
+                        <span className="text-zinc-400">
+                          (hosted_group: {prev.hostedGroupPageviews.toLocaleString()} →{" "}
+                          {currHostedPv.toLocaleString()})
+                        </span>
+                      </span>
+                      <span>
+                        CP interaction sessions:{" "}
+                        <strong>
+                          {prev.cpInteractionBackedSessions.toLocaleString()} →{" "}
+                          {ts.cpInteractionBackedSessions.toLocaleString()}
+                        </strong>
+                      </span>
+                      <span>
+                        Clicks &amp; Intent:{" "}
+                        <strong>
+                          {prev.clicksAndIntentEvents.toLocaleString()} →{" "}
+                          {currClicksTotal.toLocaleString()}
+                        </strong>{" "}
+                        <span className="text-zinc-400">
+                          (excl. explicit_interaction:{" "}
+                          {prev.clicksAndIntentExcludingExplicitInteraction.toLocaleString()} →{" "}
+                          {currClicksExclExplicit.toLocaleString()})
+                        </span>
+                      </span>
+                      <span>
+                        Saved Plan / Claims:{" "}
+                        <strong>
+                          {prev.savedPlanChangesEvents.toLocaleString()} →{" "}
+                          {currSaved.toLocaleString()}
+                        </strong>
+                      </span>
+                      <span>
+                        Session-backed handoffs:{" "}
+                        <strong>
+                          {prev.sessionBackedProviderHandoffs.toLocaleString()} →{" "}
+                          {currHandoffs.toLocaleString()}
+                        </strong>
+                      </span>
+                    </div>
+                  </div>
+                );
+              })()}
               <p className="mt-2 text-amber-100/80">
                 These are measured ID patterns, not human or bot counts. A single-view ID can be a person;
                 an automated browser can visit multiple pages. Compare search reach with Search Console.
