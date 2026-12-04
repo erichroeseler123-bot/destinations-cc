@@ -2,9 +2,48 @@ import { NextRequest, NextResponse } from "next/server";
 import { ADMIN_SESSION_COOKIE, isValidAdminSession } from "@/lib/adminAccess";
 import { verifyCollectorServerAuth } from "@/lib/dcc/analytics/collector";
 import { runAnalyticsWorker } from "@/lib/dcc/analytics/worker";
+import { pollViatorModifiedSinceWithCheckpoint } from "@/lib/dcc/commerce";
+import { getViatorCapabilities } from "@/lib/viator/access";
+import { getViatorServerConfig } from "@/lib/viator/config";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+
+async function pollViatorOutcomes() {
+  const config = getViatorServerConfig();
+  const capabilities = getViatorCapabilities();
+
+  if (!config.apiKey) {
+    return { status: "not_configured" as const, provider: "viator" };
+  }
+  if (!capabilities.canUseBookingReporting) {
+    return {
+      status: "not_enabled" as const,
+      provider: "viator",
+      accessTier: capabilities.accessTier,
+    };
+  }
+
+  try {
+    const run = await pollViatorModifiedSinceWithCheckpoint({
+      pollerId: "viator_modified_since_primary",
+    });
+    return {
+      status: "ok" as const,
+      provider: "viator",
+      recordedAt: run.recordedAt,
+      fetchedCount: run.fetchedCount,
+      ingestedCount: run.ingestedCount,
+      deduplicatedCount: run.deduplicatedCount,
+      matchedCount: run.matchedCount,
+      unmatchedCount: run.unmatchedCount,
+      skippedDueToActiveLease: run.skippedDueToActiveLease,
+    };
+  } catch {
+    // Keep booking-feed errors isolated from the pageview analytics worker.
+    return { status: "error" as const, provider: "viator", error: "poll_failed" };
+  }
+}
 
 function isAuthorizedWorkerTrigger(request: NextRequest): boolean {
   if (verifyCollectorServerAuth(request.headers)) return true;
@@ -79,7 +118,8 @@ export async function GET(request: NextRequest) {
 
   try {
     const result = await runAnalyticsWorker();
-    return NextResponse.json(result, {
+    const commercialOutcomePoll = await pollViatorOutcomes();
+    return NextResponse.json({ ...result, commercialOutcomePoll }, {
       status: 200,
       headers: {
         "Cache-Control": "no-store",
