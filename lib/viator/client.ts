@@ -265,7 +265,7 @@ export function getViatorClient(): ViatorClient {
       if (!getViatorCapabilities().canUseSearch) {
         throw new Error("viator_search_not_enabled_for_tier");
       }
-      return request("/products/search", {
+      return request("/products/search?target-lander=NONE", {
         method: "POST",
         body: withDefaultSearchCurrency(input),
         revalidateSeconds: 3600,
@@ -273,10 +273,11 @@ export function getViatorClient(): ViatorClient {
     },
 
     async getProductDetail(productCode: string, options?: { campaignValue?: string }) {
-      const campaignParam = options?.campaignValue?.trim()
-        ? `?campaign-value=${encodeURIComponent(options.campaignValue.trim().slice(0, 200))}`
-        : "";
-      return request(`/products/${encodeURIComponent(productCode)}${campaignParam}`);
+      const qs = new URLSearchParams({ "target-lander": "NONE" });
+      if (options?.campaignValue?.trim()) {
+        qs.set("campaign-value", options.campaignValue.trim().slice(0, 200));
+      }
+      return request(`/products/${encodeURIComponent(productCode)}?${qs.toString()}`);
     },
 
     async getProductsBulk(productCodes: string[], options?: { campaignValue?: string }) {
@@ -287,10 +288,11 @@ export function getViatorClient(): ViatorClient {
       if (uniqueCodes.length > 500) {
         throw new Error("viator_products_bulk_limit_exceeded");
       }
-      const campaignParam = options?.campaignValue?.trim()
-        ? `?campaign-value=${encodeURIComponent(options.campaignValue.trim().slice(0, 200))}`
-        : "";
-      return request(`/products/bulk${campaignParam}`, {
+      const qs = new URLSearchParams({ "target-lander": "NONE" });
+      if (options?.campaignValue?.trim()) {
+        qs.set("campaign-value", options.campaignValue.trim().slice(0, 200));
+      }
+      return request(`/products/bulk?${qs.toString()}`, {
         method: "POST",
         body: { productCodes: uniqueCodes },
       });

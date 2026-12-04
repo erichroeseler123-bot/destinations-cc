@@ -290,7 +290,37 @@ test("Gate 4: Provider-Specific Affiliate URL Construction & Lightweight Handoff
   const viatorUrl = new URL(viatorBuilt.outboundAffiliateUrl);
   assert.equal(viatorUrl.searchParams.get("pid"), "P00058396");
   assert.equal(viatorUrl.searchParams.get("mcid"), "42383");
+  assert.equal(viatorUrl.searchParams.get("medium"), "api");
+  assert.equal(viatorUrl.searchParams.get("target_lander"), "NONE");
+  assert.equal(viatorUrl.searchParams.get("api_version"), "2.0");
   assert.equal(viatorUrl.searchParams.get("campaign"), "wtno-swamp__hndf_testviator000000000001");
+
+  // 1b. Viator /searchResults/all search links do NOT set target_lander=NONE, and medium=link stays medium=link
+  const viatorSearchBuilt = buildProviderAffiliateHandoffUrl({
+    originatingSite: "destinationcommandcenter.com",
+    provider: "viator",
+    productCode: "dcc-search",
+    productDestinationUrl: "https://www.viator.com/searchResults/all?text=Cozumel+tours",
+    handoffId: "hndf_testviator000000000002",
+    campaign: "dcc-cozumel-search",
+  });
+  const viatorSearchUrl = new URL(viatorSearchBuilt.outboundAffiliateUrl);
+  assert.equal(viatorSearchUrl.searchParams.get("medium"), "api");
+  assert.equal(viatorSearchUrl.searchParams.get("target_lander"), null);
+
+  const viatorLinkBuilt = buildProviderAffiliateHandoffUrl({
+    originatingSite: "destinationcommandcenter.com",
+    provider: "viator",
+    providerAccount: "P00281144",
+    productCode: "331813P1",
+    productDestinationUrl:
+      "https://www.viator.com/tours/Juneau/Whale-Tours-in-Juneau-Alaska/d941-331813P1?pid=P00281144&mcid=42383&medium=link&campaign=last-frontier-juneau-whale-small-group",
+    handoffId: "hndf_testviator000000000003",
+    campaign: "last-frontier-juneau-whale-small-group",
+  });
+  const viatorLinkUrl = new URL(viatorLinkBuilt.outboundAffiliateUrl);
+  assert.equal(viatorLinkUrl.searchParams.get("medium"), "link");
+  assert.equal(viatorLinkUrl.searchParams.get("target_lander"), null);
 
   // 2. GetYourGuide affiliate URL preserves partner_id=F2MMUUH + cmp=...__handoffId
   const gygBuilt = buildProviderAffiliateHandoffUrl({

@@ -379,7 +379,7 @@ const NON_ST_THOMAS_WINTER_PORT_SPECS: Record<
         listingPriceUsd: 100,
         estimatedTaxiRoundTripUsd: 0,
         checkoutUrl:
-          "https://www.viator.com/tours/New-Providence-Island/Nassau-Guided-ATV-Buggy-City-And-Beach-Tour-by-Bowcar-Bahamas/d420-70706P11?mcid=42383&pid=P00306962&medium=api&api_version=2.0&campaign=dcc-nassau-70706p11&utm_source=destinationcommandcenter&utm_medium=affiliate&utm_campaign=cities&locale=en-US",
+          "https://www.viator.com/tours/New-Providence-Island/Nassau-Guided-ATV-Buggy-City-And-Beach-Tour-by-Bowcar-Bahamas/d420-70706P11?mcid=42383&pid=P00306962&medium=api&target_lander=NONE&api_version=2.0&campaign=dcc-nassau-70706p11&utm_source=destinationcommandcenter&utm_medium=affiliate&utm_campaign=cities&locale=en-US",
         dockComparisonByDock: {
           prince_george_wharf_ncp:
             "Includes port pickup outside NCP terminal; 240m duration + 20m pier walk + 15m check-in + 20m R/T gate staging + 60m buffer = 355m (5h 55m).",
@@ -414,7 +414,7 @@ const NON_ST_THOMAS_WINTER_PORT_SPECS: Record<
         listingPriceUsd: 79.99,
         estimatedTaxiRoundTripUsd: 0,
         checkoutUrl:
-          "https://www.viator.com/tours/New-Providence-Island/Score-Half-Day-Bus-Tour/d420-352169P2?mcid=42383&pid=P00306962&medium=api&api_version=2.0&campaign=dcc-nassau-352169p2&utm_source=destinationcommandcenter&utm_medium=affiliate&utm_campaign=cities&locale=en-US",
+          "https://www.viator.com/tours/New-Providence-Island/Score-Half-Day-Bus-Tour/d420-352169P2?mcid=42383&pid=P00306962&medium=api&target_lander=NONE&api_version=2.0&campaign=dcc-nassau-352169p2&utm_source=destinationcommandcenter&utm_medium=affiliate&utm_campaign=cities&locale=en-US",
         dockComparisonByDock: {
           prince_george_wharf_ncp:
             "Easy 3-hour cultural bus loop (295m total required window including 60m ship buffer).",
@@ -449,7 +449,7 @@ const NON_ST_THOMAS_WINTER_PORT_SPECS: Record<
         listingPriceUsd: 98,
         estimatedTaxiRoundTripUsd: 0,
         checkoutUrl:
-          "https://www.viator.com/tours/New-Providence-Island/Island-Time-Rum-and-Food-Walking-Tour/d420-6558RUM?mcid=42383&pid=P00306962&medium=api&api_version=2.0&campaign=dcc-nassau-6558rum&utm_source=destinationcommandcenter&utm_medium=affiliate&utm_campaign=cities&locale=en-US",
+          "https://www.viator.com/tours/New-Providence-Island/Island-Time-Rum-and-Food-Walking-Tour/d420-6558RUM?mcid=42383&pid=P00306962&medium=api&target_lander=NONE&api_version=2.0&campaign=dcc-nassau-6558rum&utm_source=destinationcommandcenter&utm_medium=affiliate&utm_campaign=cities&locale=en-US",
         dockComparisonByDock: {
           prince_george_wharf_ncp:
             "Walkable downtown meeting point 12 minutes from NCP exit gate (299m total required window).",
@@ -485,7 +485,7 @@ const NON_ST_THOMAS_WINTER_PORT_SPECS: Record<
         listingPriceUsd: 133,
         estimatedTaxiRoundTripUsd: 24,
         checkoutUrl:
-          "https://www.viator.com/tours/New-Providence-Island/Half-Day-Ultimate-13-Seater-Cruiser-Experience/d420-52556P13?mcid=42383&pid=P00306962&medium=api&api_version=2.0&campaign=dcc-nassau-52556p13&utm_source=destinationcommandcenter&utm_medium=affiliate&utm_campaign=cities&locale=en-US",
+          "https://www.viator.com/tours/New-Providence-Island/Half-Day-Ultimate-13-Seater-Cruiser-Experience/d420-52556P13?mcid=42383&pid=P00306962&medium=api&target_lander=NONE&api_version=2.0&campaign=dcc-nassau-52556p13&utm_source=destinationcommandcenter&utm_medium=affiliate&utm_campaign=cities&locale=en-US",
         dockComparisonByDock: {
           prince_george_wharf_ncp:
             "Fits 7+ hour Nassau calls (405m required including 25m taxi each way and 75m marine return buffer), marked Needs confirmation until exact marina departure slip and afternoon bridge return window are verified.",
@@ -640,7 +640,7 @@ const NON_ST_THOMAS_WINTER_PORT_SPECS: Record<
         listingPriceUsd: 65,
         estimatedTaxiRoundTripUsd: 16,
         checkoutUrl:
-          "https://www.viator.com/tours/Cozumel/El-Cielo-Palancar-snorkeling-experience/d632-103974P5?mcid=42383&pid=P00306962&medium=api&api_version=2.0&campaign=dcc-cozumel-103974p5&utm_source=destinationcommandcenter&utm_medium=affiliate&utm_campaign=cities&locale=en-US",
+          "https://www.viator.com/tours/Cozumel/El-Cielo-Palancar-snorkeling-experience/d632-103974P5?mcid=42383&pid=P00306962&medium=api&target_lander=NONE&api_version=2.0&campaign=dcc-cozumel-103974p5&utm_source=destinationcommandcenter&utm_medium=affiliate&utm_campaign=cities&locale=en-US",
         dockComparisonByDock: {
           punta_langosta:
             "Allow 18 minutes by taxi south from Punta Langosta to Marina Fonatur (371m required window).",
@@ -678,7 +678,7 @@ const NON_ST_THOMAS_WINTER_PORT_SPECS: Record<
         listingPriceUsd: 79,
         estimatedTaxiRoundTripUsd: 0,
         checkoutUrl:
-          "https://www.viator.com/tours/Cozumel/Guided-ATV-Riding-and-Cenote-Swimming-w-Tequila-Tasting-and-Lunch/d632-5553274P1?mcid=42383&pid=P00306962&medium=api&api_version=2.0&campaign=dcc-cozumel-5553274p1&utm_source=destinationcommandcenter&utm_medium=affiliate&utm_campaign=cities&locale=en-US",
+          "https://www.viator.com/tours/Cozumel/Guided-ATV-Riding-and-Cenote-Swimming-w-Tequila-Tasting-and-Lunch/d632-5553274P1?mcid=42383&pid=P00306962&medium=api&target_lander=NONE&api_version=2.0&campaign=dcc-cozumel-5553274p1&utm_source=destinationcommandcenter&utm_medium=affiliate&utm_campaign=cities&locale=en-US",
         dockComparisonByDock: {
           punta_langosta:
             "Pier-gate pickup included from Punta Langosta (330m total required window).",
@@ -716,7 +716,7 @@ const NON_ST_THOMAS_WINTER_PORT_SPECS: Record<
         listingPriceUsd: 81,
         estimatedTaxiRoundTripUsd: 18,
         checkoutUrl:
-          "https://www.viator.com/tours/Cozumel/Paradise-Beach-Cozumel-All-Inclusive-Day-Pass/d632-122218P1?mcid=42383&pid=P00306962&medium=api&api_version=2.0&campaign=dcc-cozumel-122218p1&utm_source=destinationcommandcenter&utm_medium=affiliate&utm_campaign=cities&locale=en-US",
+          "https://www.viator.com/tours/Cozumel/Paradise-Beach-Cozumel-All-Inclusive-Day-Pass/d632-122218P1?mcid=42383&pid=P00306962&medium=api&target_lander=NONE&api_version=2.0&campaign=dcc-cozumel-122218p1&utm_source=destinationcommandcenter&utm_medium=affiliate&utm_campaign=cities&locale=en-US",
         dockComparisonByDock: {
           punta_langosta:
             "20-minute regulated taxi each way south from Punta Langosta.",
@@ -755,7 +755,7 @@ const NON_ST_THOMAS_WINTER_PORT_SPECS: Record<
         listingPriceUsd: 59,
         estimatedTaxiRoundTripUsd: 56,
         checkoutUrl:
-          "https://www.viator.com/tours/Cozumel/Chichen-Itza-Classic-Tour/d632-5885P231?mcid=42383&pid=P00306962&medium=api&api_version=2.0&campaign=dcc-cozumel-5885p231&utm_source=destinationcommandcenter&utm_medium=affiliate&utm_campaign=cities&locale=en-US",
+          "https://www.viator.com/tours/Cozumel/Chichen-Itza-Classic-Tour/d632-5885P231?mcid=42383&pid=P00306962&medium=api&target_lander=NONE&api_version=2.0&campaign=dcc-cozumel-5885p231&utm_source=destinationcommandcenter&utm_medium=affiliate&utm_campaign=cities&locale=en-US",
         dockComparisonByDock: {
           punta_langosta:
             "Disqualified on standard 8–9h Cozumel calls: 720m mainland tour + Ultramar ferry legs require 955+ minutes.",
@@ -898,7 +898,7 @@ const NON_ST_THOMAS_WINTER_PORT_SPECS: Record<
         listingPriceUsd: 58,
         estimatedTaxiRoundTripUsd: 0,
         checkoutUrl:
-          "https://www.viator.com/tours/Roatan/Shore-Excursion-Hugs-for-Sloths-and-Monkeys-Plus-Roatan-Sightseeing/d4132-184749P2?mcid=42383&pid=P00306962&medium=api&api_version=2.0&campaign=dcc-roatan-184749p2&utm_source=destinationcommandcenter&utm_medium=affiliate&utm_campaign=cities&locale=en-US",
+          "https://www.viator.com/tours/Roatan/Shore-Excursion-Hugs-for-Sloths-and-Monkeys-Plus-Roatan-Sightseeing/d4132-184749P2?mcid=42383&pid=P00306962&medium=api&target_lander=NONE&api_version=2.0&campaign=dcc-roatan-184749p2&utm_source=destinationcommandcenter&utm_medium=affiliate&utm_campaign=cities&locale=en-US",
         dockComparisonByDock: {
           coxen_hole_port_of_roatan:
             "Direct pickup outside Coxen Hole Gate #1/#3 (350m total required window).",
@@ -934,7 +934,7 @@ const NON_ST_THOMAS_WINTER_PORT_SPECS: Record<
         listingPriceUsd: 55,
         estimatedTaxiRoundTripUsd: 0,
         checkoutUrl:
-          "https://www.viator.com/tours/Roatan/Animal-Sanctuary-Culture-Tour-and-Beach-Day/d4132-207776P19?mcid=42383&pid=P00306962&medium=api&api_version=2.0&campaign=dcc-roatan-207776p19&utm_source=destinationcommandcenter&utm_medium=affiliate&utm_campaign=cities&locale=en-US",
+          "https://www.viator.com/tours/Roatan/Animal-Sanctuary-Culture-Tour-and-Beach-Day/d4132-207776P19?mcid=42383&pid=P00306962&medium=api&target_lander=NONE&api_version=2.0&campaign=dcc-roatan-207776p19&utm_source=destinationcommandcenter&utm_medium=affiliate&utm_campaign=cities&locale=en-US",
         dockComparisonByDock: {
           coxen_hole_port_of_roatan:
             "Fits comfortably from Coxen Hole (354m required window).",
@@ -970,7 +970,7 @@ const NON_ST_THOMAS_WINTER_PORT_SPECS: Record<
         listingPriceUsd: 62.54,
         estimatedTaxiRoundTripUsd: 0,
         checkoutUrl:
-          "https://www.viator.com/tours/Roatan/Beach-Escape-Plus-Sloth-Sanctuary/d4132-192350P17?mcid=42383&pid=P00306962&medium=api&api_version=2.0&campaign=dcc-roatan-192350p17&utm_source=destinationcommandcenter&utm_medium=affiliate&utm_campaign=cities&locale=en-US",
+          "https://www.viator.com/tours/Roatan/Beach-Escape-Plus-Sloth-Sanctuary/d4132-192350P17?mcid=42383&pid=P00306962&medium=api&target_lander=NONE&api_version=2.0&campaign=dcc-roatan-192350p17&utm_source=destinationcommandcenter&utm_medium=affiliate&utm_campaign=cities&locale=en-US",
         dockComparisonByDock: {
           coxen_hole_port_of_roatan:
             "20-minute transfer each way between Coxen Hole and West Bay Beach (430m required window).",
@@ -1115,7 +1115,7 @@ const NON_ST_THOMAS_WINTER_PORT_SPECS: Record<
         listingPriceUsd: 56,
         estimatedTaxiRoundTripUsd: 0,
         checkoutUrl:
-          "https://www.viator.com/tours/Grand-Cayman/3-Stop-Stingray-City-Adventure-Grand-Cayman/d50485-5540814P1?mcid=42383&pid=P00306962&medium=api&api_version=2.0&campaign=dcc-grand-cayman-5540814p1&utm_source=destinationcommandcenter&utm_medium=affiliate&utm_campaign=cities&locale=en-US",
+          "https://www.viator.com/tours/Grand-Cayman/3-Stop-Stingray-City-Adventure-Grand-Cayman/d50485-5540814P1?mcid=42383&pid=P00306962&medium=api&target_lander=NONE&api_version=2.0&campaign=dcc-grand-cayman-5540814p1&utm_source=destinationcommandcenter&utm_medium=affiliate&utm_campaign=cities&locale=en-US",
         dockComparisonByDock: {
           george_town_royal_watler_tender:
             "Meets directly at Royal Watler tender terminal (370m total required window including 40m morning tender and 75m return tender buffer).",
@@ -1152,7 +1152,7 @@ const NON_ST_THOMAS_WINTER_PORT_SPECS: Record<
         listingPriceUsd: 55,
         estimatedTaxiRoundTripUsd: 0,
         checkoutUrl:
-          "https://www.viator.com/tours/Grand-Cayman/3-Stop-Stingray-City-Tour/d50485-477029P1?mcid=42383&pid=P00306962&medium=api&api_version=2.0&campaign=dcc-grand-cayman-477029p1&utm_source=destinationcommandcenter&utm_medium=affiliate&utm_campaign=cities&locale=en-US",
+          "https://www.viator.com/tours/Grand-Cayman/3-Stop-Stingray-City-Tour/d50485-477029P1?mcid=42383&pid=P00306962&medium=api&target_lander=NONE&api_version=2.0&campaign=dcc-grand-cayman-477029p1&utm_source=destinationcommandcenter&utm_medium=affiliate&utm_campaign=cities&locale=en-US",
         dockComparisonByDock: {
           george_town_royal_watler_tender:
             "Fits 6.5+ hour George Town tender calls (370m required window including 75m return tender queue buffer).",
@@ -1188,7 +1188,7 @@ const NON_ST_THOMAS_WINTER_PORT_SPECS: Record<
         listingPriceUsd: 69,
         estimatedTaxiRoundTripUsd: 0,
         checkoutUrl:
-          "https://www.viator.com/tours/Grand-Cayman/Stingray-City-With-Two-Snorkeling-Stops-Grand-Cayman/d50485-10309P3?mcid=42383&pid=P00306962&medium=api&api_version=2.0&campaign=dcc-grand-cayman-10309p3&utm_source=destinationcommandcenter&utm_medium=affiliate&utm_campaign=cities&locale=en-US",
+          "https://www.viator.com/tours/Grand-Cayman/Stingray-City-With-Two-Snorkeling-Stops-Grand-Cayman/d50485-10309P3?mcid=42383&pid=P00306962&medium=api&target_lander=NONE&api_version=2.0&campaign=dcc-grand-cayman-10309p3&utm_source=destinationcommandcenter&utm_medium=affiliate&utm_campaign=cities&locale=en-US",
         dockComparisonByDock: {
           george_town_royal_watler_tender:
             "Fits 6.5+ hour George Town calls (370m required window).",
