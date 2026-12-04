@@ -90,6 +90,7 @@ export interface CrossSiteTransitionRow {
 
 export type DownstreamTelemetryTrackKey =
   | "pageviews_context"
+  | "card_impressions"
   | "clicks_and_intent"
   | "saved_plan_changes"
   | "auto_hydration_or_noop"
@@ -117,6 +118,12 @@ export interface ProviderHandoffBreakdownRow {
 
 export interface DownstreamTrackSeparationReport {
   clicksAndIntent: {
+    observedEvents: number;
+    distinctSessions: number;
+    distinctBrowsers: number;
+    sessionlessUnverifiedEvents: number;
+  };
+  cardImpressions: {
     observedEvents: number;
     distinctSessions: number;
     distinctBrowsers: number;
@@ -165,6 +172,12 @@ const DOWNSTREAM_TRACK_CASE_SQL = `CASE
       'confirmation_amended', 'confirmation_cancelled', 'trip_deleted'
     )
     THEN 'saved_plan_changes'
+  WHEN e.event_type = 'guide_engaged'
+    AND (
+      COALESCE(e.sub_milestone, '') = 'hosted_port_tour_card_viewed'
+      OR e.is_template_or_hydration = TRUE
+    )
+    THEN 'card_impressions'
   ELSE 'clicks_and_intent'
 END`;
 
@@ -501,7 +514,7 @@ export async function buildNetworkAndTripAnalyticsReport(options?: {
       }>(
         `SELECT site_id, content_family, traffic_class,
                 SUM(CASE WHEN event_type = 'page_viewed' THEN 1 ELSE 0 END) AS pv,
-                SUM(CASE WHEN event_type = 'guide_engaged' AND COALESCE(sub_milestone, '') <> 'explicit_interaction' THEN 1 ELSE 0 END) AS ge,
+                SUM(CASE WHEN event_type = 'guide_engaged' AND COALESCE(sub_milestone, '') NOT IN ('explicit_interaction', 'hosted_port_tour_card_viewed') AND COALESCE(is_template_or_hydration, FALSE) = FALSE THEN 1 ELSE 0 END) AS ge,
                 SUM(CASE WHEN event_type = 'printable_view_opened' THEN 1 ELSE 0 END) AS pr,
                 SUM(CASE WHEN event_type = 'cross_site_handoff_clicked' THEN 1 ELSE 0 END) AS xsc,
                 SUM(CASE WHEN event_type = 'cross_site_handoff_arrived' THEN 1 ELSE 0 END) AS xsa,
@@ -791,6 +804,7 @@ export async function buildNetworkAndTripAnalyticsReport(options?: {
         sessionlessUnverifiedEvents: 0,
       };
       const clicksBucket = trackBucketMap.get("clicks_and_intent") || emptyTrackBucket;
+      const cardImpressionsBucket = trackBucketMap.get("card_impressions") || emptyTrackBucket;
       const savedBucket = trackBucketMap.get("saved_plan_changes") || emptyTrackBucket;
       const autoHydrationBucket = trackBucketMap.get("auto_hydration_or_noop") || emptyTrackBucket;
       const handoffBucket = trackBucketMap.get("provider_handoffs") || emptyTrackBucket;
@@ -809,6 +823,7 @@ export async function buildNetworkAndTripAnalyticsReport(options?: {
 
       const downstreamTrackSeparation: DownstreamTrackSeparationReport = {
         clicksAndIntent: { ...clicksBucket },
+        cardImpressions: { ...cardImpressionsBucket },
         savedPlanChanges: {
           ...savedBucket,
           autoHydrationOrNoOpExcludedEvents: autoHydrationBucket.observedEvents,

@@ -298,8 +298,9 @@ export function sanitizeAnalyticsProps(
     if (typeof rawVal === "string") {
       const trimmed = rawVal.trim();
       if (!trimmed) continue;
-      // Do not store raw YYYY-MM-DD personal travel dates in generic props
-      if (ISO_DATE_VALUE_RE.test(trimmed)) continue;
+      // Do not store raw YYYY-MM-DD personal travel dates in generic props;
+      // public scheduled cruise port-stop dates (`portDate`) are non-personal schedule keys.
+      if (ISO_DATE_VALUE_RE.test(trimmed) && key !== "portDate") continue;
 
       EMAIL_RE.lastIndex = 0;
       PHONE_RE.lastIndex = 0;
