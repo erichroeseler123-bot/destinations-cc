@@ -364,7 +364,7 @@ test("v0.3.1 Gate 5: Genuine GoSno First-Party Shadow Proof (Real Published Fact
   // Verify expired authorization fails closed
   const expiredVer = await verifyShadowDecisionAuthorizationJws(
     gosno.signedAuthorization.jwsCompact,
-    { nowIso: "2027-01-01T00:00:00.000Z" },
+    { nowIso: new Date(Date.now() + 90 * 24 * 3600_000).toISOString() },
   );
   assert.equal(expiredVer.valid, false);
   assert.match(String(expiredVer.reason), /AUTHORIZATION_EXPIRED/);

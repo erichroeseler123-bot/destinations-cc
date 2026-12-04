@@ -176,6 +176,7 @@ export async function collectAnalyticsRawPayload(params: {
   rawBodyText: string;
   headers: Headers;
   maxQueueDepth?: number;
+  trustedInternalServer?: boolean;
 }): Promise<CollectBatchResult> {
   const { result, dbTelemetry } = await withAnalyticsDbTelemetry(async () => {
     const runtimeControls = await getAnalyticsRuntimeControls();
@@ -283,7 +284,8 @@ export async function collectAnalyticsRawPayload(params: {
       rawEvents = [parsedJson];
     }
 
-    const hasServerAuth = verifyCollectorServerAuth(params.headers);
+    const hasServerAuth =
+      Boolean(params.trustedInternalServer) || verifyCollectorServerAuth(params.headers);
     const validInputs: AnalyticsIngestEventInput[] = [];
     let rejectedInvalidCount = 0;
     let rejectedUnauthorizedOutcomeCount = 0;
@@ -443,15 +445,20 @@ export async function collectAnalyticsRawPayload(params: {
         entry?.canonicalDomain || null,
       );
 
-      const { reportingSubjectId, keyVersion } = deriveReportingSubjectId({
+      const derivedSubject = deriveReportingSubjectId({
         siteId,
         browserSeed: effectiveBrowserSeed,
       });
-      const sessionKey = deriveReportingSessionKey({
-        siteId,
-        sessionId: ev.sessionId || effectiveBrowserSeed,
-        keyVersion,
-      });
+      const keyVersion = derivedSubject.keyVersion;
+      const reportingSubjectId =
+        derivedSubject.reportingSubjectId ||
+        (hasServerAuth && ev.reportingSubjectId ? ev.reportingSubjectId : null);
+      const sessionKey =
+        deriveReportingSessionKey({
+          siteId,
+          sessionId: ev.sessionId || effectiveBrowserSeed,
+          keyVersion,
+        }) || (hasServerAuth && ev.sessionKey ? ev.sessionKey : null);
 
       const analyticsTripKey = deriveAnalyticsTripKey({
         rawTripIdentifier: ev.tripIdentifier,

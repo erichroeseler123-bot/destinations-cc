@@ -834,6 +834,9 @@ export const AnalyticsIngestEventSchema = z.object({
   // First-party browser/session seeds (hashed server-side into reportingSubjectId; never raw PII)
   browserSeed: z.string().min(6).max(128).optional(),
   sessionId: z.string().min(4).max(128).optional(),
+  // Precomputed subject/session keys accepted ONLY from server-authenticated outcome bridges
+  reportingSubjectId: z.string().regex(/^rsub_v\d+_[a-f0-9]{16,64}$/).optional(),
+  sessionKey: z.string().regex(/^(?:a|r)sess_v\d+_[a-f0-9]{16,64}$/).optional(),
   navigationType: z.enum(["initial_load", "spa_route_change", "reload", "server_action"]).optional(),
 
   // Page & attribution context
