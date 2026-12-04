@@ -281,6 +281,16 @@ export async function GET(request: Request) {
     parsedTarget.searchParams.set("pid", providerAccount || "P00306962");
     parsedTarget.searchParams.set("mcid", process.env.NEXT_PUBLIC_VIATOR_MCID || "42383");
     parsedTarget.searchParams.set("medium", "api");
+    if (
+      /^\/(?:[a-z]{2}(?:-[A-Z]{2})?\/)?tours\/.+\/d\d+-[A-Za-z0-9_-]+\/?$/i.test(
+        parsedTarget.pathname,
+      )
+    ) {
+      parsedTarget.searchParams.set("target_lander", "NONE");
+      if (!parsedTarget.searchParams.has("api_version")) {
+        parsedTarget.searchParams.set("api_version", "2.0");
+      }
+    }
   } else if (provider === "getyourguide") {
     parsedTarget.searchParams.set("partner_id", providerAccount || "F2MMUUH");
   }

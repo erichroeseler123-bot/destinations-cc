@@ -1237,6 +1237,8 @@ export function buildProviderAffiliateHandoffUrl(params: {
       "SOUTHERNSTYLE-SWAMP": "https://www.viator.com/tours/New-Orleans/Oak-Alley-or-Laura-Plantation-Tour-from-New-Orleans/d675-8013P8",
       "SOUTHERNSTYLE-CITY-TOUR": "https://www.viator.com/tours/New-Orleans/Three-Hour-City-Tour-of-New-Orleans/d675-8013P1",
     };
+    const isViatorSingleTourProductPath = (pathname: string): boolean =>
+      /^\/(?:[a-z]{2}(?:-[A-Z]{2})?\/)?tours\/.+\/d\d+-[A-Za-z0-9_-]+\/?$/i.test(pathname);
     const isFareHarborOrGenericViator =
       url.hostname === "fareharbor.com" ||
       url.hostname.endsWith(".fareharbor.com") ||
@@ -1245,7 +1247,7 @@ export function buildProviderAffiliateHandoffUrl(params: {
     if (isFareHarborOrGenericViator && canonicalViatorUrlByCode[resolvedViatorCode]) {
       const existingPid = url.searchParams.get("pid") || "P00306962";
       url = new URL(
-        `${canonicalViatorUrlByCode[resolvedViatorCode]}?mcid=42383&pid=${encodeURIComponent(existingPid)}&medium=api&api_version=2.0`,
+        `${canonicalViatorUrlByCode[resolvedViatorCode]}?mcid=42383&pid=${encodeURIComponent(existingPid)}&medium=api&target_lander=NONE&api_version=2.0`,
       );
     } else if (url.hostname === "fareharbor.com" || url.hostname.endsWith(".fareharbor.com")) {
       url = new URL(
@@ -1258,10 +1260,17 @@ export function buildProviderAffiliateHandoffUrl(params: {
       siteDefaults.viatorPid;
     const mcid = url.searchParams.get("mcid") || siteDefaults.viatorMcid;
     const campaignValue = `${baseCampaign}__${params.handoffId}`;
+    const resolvedMedium = url.searchParams.get("medium") || "api";
 
     url.searchParams.set("pid", pid);
     url.searchParams.set("mcid", mcid);
-    url.searchParams.set("medium", url.searchParams.get("medium") || "api");
+    url.searchParams.set("medium", resolvedMedium);
+    if (resolvedMedium === "api" && isViatorSingleTourProductPath(url.pathname)) {
+      url.searchParams.set("target_lander", "NONE");
+      if (!url.searchParams.has("api_version")) {
+        url.searchParams.set("api_version", "2.0");
+      }
+    }
     url.searchParams.set("campaign", campaignValue);
     if (params.intendedDate?.trim()) {
       url.searchParams.set("startDate", params.intendedDate.trim());
@@ -1864,6 +1873,16 @@ export async function createCommercialHandoff(
       vUrl.searchParams.set("pid", pid);
       vUrl.searchParams.set("mcid", mcid);
       vUrl.searchParams.set("medium", "api");
+      if (
+        /^\/(?:[a-z]{2}(?:-[A-Z]{2})?\/)?tours\/.+\/d\d+-[A-Za-z0-9_-]+\/?$/i.test(
+          vUrl.pathname,
+        )
+      ) {
+        vUrl.searchParams.set("target_lander", "NONE");
+        if (!vUrl.searchParams.has("api_version")) {
+          vUrl.searchParams.set("api_version", "2.0");
+        }
+      }
       vUrl.searchParams.set("campaign", urlBuilt.attributionParameterValue);
       if (input.intendedDate?.trim()) {
         vUrl.searchParams.set("startDate", input.intendedDate.trim());

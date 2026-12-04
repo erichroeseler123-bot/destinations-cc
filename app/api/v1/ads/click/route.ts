@@ -651,7 +651,19 @@ async function resolveViatorSupportedCampaignProductUrl(params: {
         typeof detail.productUrl === "string" &&
         detail.productUrl.startsWith("https://www.viator.com/")
       ) {
-        return detail.productUrl;
+        const liveUrl = new URL(detail.productUrl);
+        if (
+          (liveUrl.searchParams.get("medium") || "api") === "api" &&
+          /^\/(?:[a-z]{2}(?:-[A-Z]{2})?\/)?tours\/.+\/d\d+-[A-Za-z0-9_-]+\/?$/i.test(
+            liveUrl.pathname,
+          )
+        ) {
+          liveUrl.searchParams.set("target_lander", "NONE");
+          if (!liveUrl.searchParams.has("api_version")) {
+            liveUrl.searchParams.set("api_version", "2.0");
+          }
+        }
+        return liveUrl.toString();
       }
     } catch {
       // Fall back to canonical Viator campaign-value URL below
@@ -664,6 +676,13 @@ async function resolveViatorSupportedCampaignProductUrl(params: {
   cleanViatorUrl.searchParams.set("campaign", params.campaignToken);
   cleanViatorUrl.searchParams.set("pid", serverConfig.pid || "P00306962");
   cleanViatorUrl.searchParams.set("medium", "api");
+  if (
+    /^\/(?:[a-z]{2}(?:-[A-Z]{2})?\/)?tours\/.+\/d\d+-[A-Za-z0-9_-]+\/?$/i.test(
+      cleanViatorUrl.pathname,
+    )
+  ) {
+    cleanViatorUrl.searchParams.set("target_lander", "NONE");
+  }
   cleanViatorUrl.searchParams.set("api_version", "2.0");
   return cleanViatorUrl.toString();
 }

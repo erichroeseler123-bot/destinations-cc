@@ -45,7 +45,7 @@ export const LARGE_AIRBOAT_15200P1_OPTIONS: LargeAirboatOptionSpec[] = [
 ];
 
 export const CANONICAL_VIATOR_15200P1_URL =
-  "https://www.viator.com/tours/New-Orleans/Large-Airboat-Swamp-Tour/d675-15200P1?mcid=42383&pid=P00306962&medium=api&api_version=2.0";
+  "https://www.viator.com/tours/New-Orleans/Large-Airboat-Swamp-Tour/d675-15200P1?mcid=42383&pid=P00306962&medium=api&target_lander=NONE&api_version=2.0";
 
 export interface LargeAirboat15200P1CheckCardProps {
   siteDomain: string;

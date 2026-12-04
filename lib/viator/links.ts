@@ -48,6 +48,17 @@ export function appendViatorAttribution(
   if (pid) normalized.searchParams.set("pid", pid);
   if (mcid) normalized.searchParams.set("mcid", mcid);
   normalized.searchParams.set("medium", medium);
+  if (
+    medium === "api" &&
+    /^\/(?:[a-z]{2}(?:-[A-Z]{2})?\/)?tours\/.+\/d\d+-[A-Za-z0-9_-]+\/?$/i.test(
+      normalized.pathname,
+    )
+  ) {
+    normalized.searchParams.set("target_lander", "NONE");
+    if (!normalized.searchParams.has("api_version")) {
+      normalized.searchParams.set("api_version", "2.0");
+    }
+  }
   normalized.searchParams.set("campaign", campaign);
   normalized.searchParams.set("utm_source", config.utmSource);
   normalized.searchParams.set("utm_medium", config.utmMedium);

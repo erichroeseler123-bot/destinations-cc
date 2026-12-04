@@ -238,7 +238,7 @@ export function buildPortfolioHandoffUrl(params: {
     /\/searchResults\/all/i.test(resolvedDestinationUrl);
   if (params.provider === "viator" && isGenericViatorUrl && VERIFIED_NOLA_VIATOR_CANONICAL_URLS[code]) {
     const pid = encodeURIComponent(params.providerAccount || "P00306962");
-    resolvedDestinationUrl = `${VERIFIED_NOLA_VIATOR_CANONICAL_URLS[code]}?mcid=42383&pid=${pid}&medium=api&api_version=2.0`;
+    resolvedDestinationUrl = `${VERIFIED_NOLA_VIATOR_CANONICAL_URLS[code]}?mcid=42383&pid=${pid}&medium=api&target_lander=NONE&api_version=2.0`;
   } else if (params.provider === "viator" && /fareharbor\.com/i.test(resolvedDestinationUrl)) {
     resolvedDestinationUrl = `https://www.viator.com/searchResults/all?text=${encodeURIComponent(code || "New Orleans")}&pid=${encodeURIComponent(params.providerAccount || "P00306962")}&mcid=42383&medium=api&api_version=2.0`;
   }

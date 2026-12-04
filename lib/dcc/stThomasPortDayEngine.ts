@@ -846,7 +846,7 @@ const ST_THOMAS_OPTION_SPECS: InternalStThomasOptionSpec[] = [
     exactMeetingPointOrPickup:
       "Virgin Islands Ecotours Marina, 6526 Estate Nadir, St. Thomas, VI 00802 (15 min before departure)",
     checkoutUrl:
-      "https://www.viator.com/tours/St-Thomas/St-Thomas-Mangrove-Lagoon-Kayak-and-Snorkel-Tour/d965-5199KSML?mcid=42383&pid=P00306962&medium=api&api_version=2.0&campaign=dcc-st-thomas-5199ksml&utm_source=destinationcommandcenter&utm_medium=affiliate&utm_campaign=cities&locale=en-US",
+      "https://www.viator.com/tours/St-Thomas/St-Thomas-Mangrove-Lagoon-Kayak-and-Snorkel-Tour/d965-5199KSML?mcid=42383&pid=P00306962&medium=api&target_lander=NONE&api_version=2.0&campaign=dcc-st-thomas-5199ksml&utm_source=destinationcommandcenter&utm_medium=affiliate&utm_campaign=cities&locale=en-US",
     focusTags: ["any_excursion_or_beach", "mangrove_lagoon_kayak_snorkel"],
     activityDurationMinutes: 150, // Exact listing duration for 5199KSML: 2 hours 30 minutes (150m)
     checkInLeadMinutes: 15,
@@ -883,12 +883,12 @@ const ST_THOMAS_OPTION_SPECS: InternalStThomasOptionSpec[] = [
         organization: "Virgin Islands Ecotours / Viator 5199KSML",
         title:
           "St Thomas Mangrove Lagoon Kayak and Snorkel Tour in the US Virgin Islands (5199KSML — 150m, $89)",
-        url: "https://www.viator.com/tours/St-Thomas/St-Thomas-Mangrove-Lagoon-Kayak-and-Snorkel-Tour/d965-5199KSML?mcid=42383&pid=P00306962&medium=api&api_version=2.0&campaign=dcc-st-thomas-5199ksml&utm_source=destinationcommandcenter&utm_medium=affiliate&utm_campaign=cities&locale=en-US",
+        url: "https://www.viator.com/tours/St-Thomas/St-Thomas-Mangrove-Lagoon-Kayak-and-Snorkel-Tour/d965-5199KSML?mcid=42383&pid=P00306962&medium=api&target_lander=NONE&api_version=2.0&campaign=dcc-st-thomas-5199ksml&utm_source=destinationcommandcenter&utm_medium=affiliate&utm_campaign=cities&locale=en-US",
         checkedOn: "2026-11-06",
       },
     ],
     bookingHandoffUrl:
-      "https://www.viator.com/tours/St-Thomas/St-Thomas-Mangrove-Lagoon-Kayak-and-Snorkel-Tour/d965-5199KSML?mcid=42383&pid=P00306962&medium=api&api_version=2.0&campaign=dcc-st-thomas-5199ksml&utm_source=destinationcommandcenter&utm_medium=affiliate&utm_campaign=cities&locale=en-US",
+      "https://www.viator.com/tours/St-Thomas/St-Thomas-Mangrove-Lagoon-Kayak-and-Snorkel-Tour/d965-5199KSML?mcid=42383&pid=P00306962&medium=api&target_lander=NONE&api_version=2.0&campaign=dcc-st-thomas-5199ksml&utm_source=destinationcommandcenter&utm_medium=affiliate&utm_campaign=cities&locale=en-US",
     bookingChannelLabel: "Book Exact Listing 5199KSML (2h 30m • $89)",
   },
   {
@@ -908,7 +908,7 @@ const ST_THOMAS_OPTION_SPECS: InternalStThomasOptionSpec[] = [
     exactMeetingPointOrPickup:
       "Virgin Islands Ecotours Marina, 6526 Estate Nadir, St. Thomas, VI 00802 (15 min before departure)",
     checkoutUrl:
-      "https://www.viator.com/tours/St-Thomas/Cas-Cay-Kayak-Hike-and-Snorkel-in-St-Thomas/d965-5199P27?mcid=42383&pid=P00306962&medium=api&api_version=2.0&campaign=dcc-st-thomas-5199p27&utm_source=destinationcommandcenter&utm_medium=affiliate&utm_campaign=cities&locale=en-US",
+      "https://www.viator.com/tours/St-Thomas/Cas-Cay-Kayak-Hike-and-Snorkel-in-St-Thomas/d965-5199P27?mcid=42383&pid=P00306962&medium=api&target_lander=NONE&api_version=2.0&campaign=dcc-st-thomas-5199p27&utm_source=destinationcommandcenter&utm_medium=affiliate&utm_campaign=cities&locale=en-US",
     focusTags: ["any_excursion_or_beach", "mangrove_lagoon_kayak_snorkel"],
     activityDurationMinutes: 180, // Exact listing duration for 5199P27: 3 hours (180m)
     checkInLeadMinutes: 15,
@@ -945,7 +945,7 @@ const ST_THOMAS_OPTION_SPECS: InternalStThomasOptionSpec[] = [
         organization: "Virgin Islands Ecotours / Viator 5199P27",
         title:
           "Cas Cay Kayak, Hike, and Snorkel Adventure in St. Thomas (5199P27 — 180m, $99)",
-        url: "https://www.viator.com/tours/St-Thomas/Cas-Cay-Kayak-Hike-and-Snorkel-in-St-Thomas/d965-5199P27?mcid=42383&pid=P00306962&medium=api&api_version=2.0&campaign=dcc-st-thomas-5199p27&utm_source=destinationcommandcenter&utm_medium=affiliate&utm_campaign=cities&locale=en-US",
+        url: "https://www.viator.com/tours/St-Thomas/Cas-Cay-Kayak-Hike-and-Snorkel-in-St-Thomas/d965-5199P27?mcid=42383&pid=P00306962&medium=api&target_lander=NONE&api_version=2.0&campaign=dcc-st-thomas-5199p27&utm_source=destinationcommandcenter&utm_medium=affiliate&utm_campaign=cities&locale=en-US",
         checkedOn: "2026-11-06",
       },
       {
@@ -957,7 +957,7 @@ const ST_THOMAS_OPTION_SPECS: InternalStThomasOptionSpec[] = [
       },
     ],
     bookingHandoffUrl:
-      "https://www.viator.com/tours/St-Thomas/Cas-Cay-Kayak-Hike-and-Snorkel-in-St-Thomas/d965-5199P27?mcid=42383&pid=P00306962&medium=api&api_version=2.0&campaign=dcc-st-thomas-5199p27&utm_source=destinationcommandcenter&utm_medium=affiliate&utm_campaign=cities&locale=en-US",
+      "https://www.viator.com/tours/St-Thomas/Cas-Cay-Kayak-Hike-and-Snorkel-in-St-Thomas/d965-5199P27?mcid=42383&pid=P00306962&medium=api&target_lander=NONE&api_version=2.0&campaign=dcc-st-thomas-5199p27&utm_source=destinationcommandcenter&utm_medium=affiliate&utm_campaign=cities&locale=en-US",
     bookingChannelLabel: "Book Exact Listing 5199P27 (3h 00m • $99)",
   },
   {
@@ -978,7 +978,7 @@ const ST_THOMAS_OPTION_SPECS: InternalStThomasOptionSpec[] = [
     exactMeetingPointOrPickup:
       "Cruise port / hotel pickup included per 5199PRTSTTKSML listing (confirm exact WICO Gate vs. Crown Bay Windmill dispatch stop on voucher)",
     checkoutUrl:
-      "https://www.viator.com/tours/St-Thomas/Shore-Excursion-Mangrove-Lagoon-Kayak-and-Snorkel-w-transportation/d965-5199PRTSTTKSML?mcid=42383&pid=P00306962&medium=api&api_version=2.0&campaign=dcc-st-thomas-5199prtsttksml&utm_source=destinationcommandcenter&utm_medium=affiliate&utm_campaign=cities&locale=en-US",
+      "https://www.viator.com/tours/St-Thomas/Shore-Excursion-Mangrove-Lagoon-Kayak-and-Snorkel-w-transportation/d965-5199PRTSTTKSML?mcid=42383&pid=P00306962&medium=api&target_lander=NONE&api_version=2.0&campaign=dcc-st-thomas-5199prtsttksml&utm_source=destinationcommandcenter&utm_medium=affiliate&utm_campaign=cities&locale=en-US",
     focusTags: ["any_excursion_or_beach", "mangrove_lagoon_kayak_snorkel"],
     activityDurationMinutes: 210, // Exact listing duration for 5199PRTSTTKSML: 3h 30m (includes bundled transfer window)
     checkInLeadMinutes: 15,
@@ -1015,12 +1015,12 @@ const ST_THOMAS_OPTION_SPECS: InternalStThomasOptionSpec[] = [
         organization: "Virgin Islands Ecotours / Viator 5199PRTSTTKSML",
         title:
           "Shore Excursion: Mangrove Lagoon Kayak & Snorkel w transportation (5199PRTSTTKSML — 210m, $79)",
-        url: "https://www.viator.com/tours/St-Thomas/Shore-Excursion-Mangrove-Lagoon-Kayak-and-Snorkel-w-transportation/d965-5199PRTSTTKSML?mcid=42383&pid=P00306962&medium=api&api_version=2.0&campaign=dcc-st-thomas-5199prtsttksml&utm_source=destinationcommandcenter&utm_medium=affiliate&utm_campaign=cities&locale=en-US",
+        url: "https://www.viator.com/tours/St-Thomas/Shore-Excursion-Mangrove-Lagoon-Kayak-and-Snorkel-w-transportation/d965-5199PRTSTTKSML?mcid=42383&pid=P00306962&medium=api&target_lander=NONE&api_version=2.0&campaign=dcc-st-thomas-5199prtsttksml&utm_source=destinationcommandcenter&utm_medium=affiliate&utm_campaign=cities&locale=en-US",
         checkedOn: "2026-11-06",
       },
     ],
     bookingHandoffUrl:
-      "https://www.viator.com/tours/St-Thomas/Shore-Excursion-Mangrove-Lagoon-Kayak-and-Snorkel-w-transportation/d965-5199PRTSTTKSML?mcid=42383&pid=P00306962&medium=api&api_version=2.0&campaign=dcc-st-thomas-5199prtsttksml&utm_source=destinationcommandcenter&utm_medium=affiliate&utm_campaign=cities&locale=en-US",
+      "https://www.viator.com/tours/St-Thomas/Shore-Excursion-Mangrove-Lagoon-Kayak-and-Snorkel-w-transportation/d965-5199PRTSTTKSML?mcid=42383&pid=P00306962&medium=api&target_lander=NONE&api_version=2.0&campaign=dcc-st-thomas-5199prtsttksml&utm_source=destinationcommandcenter&utm_medium=affiliate&utm_campaign=cities&locale=en-US",
     bookingChannelLabel: "Book Exact Listing 5199PRTSTTKSML (3h 30m • $79)",
   },
   {
@@ -1039,7 +1039,7 @@ const ST_THOMAS_OPTION_SPECS: InternalStThomasOptionSpec[] = [
     exactMeetingPointOrPickup:
       "Virgin Islands Ecotours Marina, 6526 Estate Nadir, St. Thomas, VI 00802 (15 min before departure)",
     checkoutUrl:
-      "https://www.viator.com/tours/St-Thomas/Snorkeling-with-Sea-Turtles-at-St.Thomas/d965-5199P36?mcid=42383&pid=P00306962&medium=api&api_version=2.0&campaign=dcc-st-thomas-5199p36&utm_source=destinationcommandcenter&utm_medium=affiliate&utm_campaign=cities&locale=en-US".replace(
+      "https://www.viator.com/tours/St-Thomas/Snorkeling-with-Sea-Turtles-at-St.Thomas/d965-5199P36?mcid=42383&pid=P00306962&medium=api&target_lander=NONE&api_version=2.0&campaign=dcc-st-thomas-5199p36&utm_source=destinationcommandcenter&utm_medium=affiliate&utm_campaign=cities&locale=en-US".replace(
         "St.Thomas",
         "St-Thomas",
       ),
@@ -1078,12 +1078,12 @@ const ST_THOMAS_OPTION_SPECS: InternalStThomasOptionSpec[] = [
       {
         organization: "Virgin Islands Ecotours / Viator 5199P36",
         title: "Snorkeling with Sea Turtles at St. Thomas (5199P36 — 120m, $89)",
-        url: "https://www.viator.com/tours/St-Thomas/Snorkeling-with-Sea-Turtles-at-St-Thomas/d965-5199P36?mcid=42383&pid=P00306962&medium=api&api_version=2.0&campaign=dcc-st-thomas-5199p36&utm_source=destinationcommandcenter&utm_medium=affiliate&utm_campaign=cities&locale=en-US",
+        url: "https://www.viator.com/tours/St-Thomas/Snorkeling-with-Sea-Turtles-at-St-Thomas/d965-5199P36?mcid=42383&pid=P00306962&medium=api&target_lander=NONE&api_version=2.0&campaign=dcc-st-thomas-5199p36&utm_source=destinationcommandcenter&utm_medium=affiliate&utm_campaign=cities&locale=en-US",
         checkedOn: "2026-11-06",
       },
     ],
     bookingHandoffUrl:
-      "https://www.viator.com/tours/St-Thomas/Snorkeling-with-Sea-Turtles-at-St-Thomas/d965-5199P36?mcid=42383&pid=P00306962&medium=api&api_version=2.0&campaign=dcc-st-thomas-5199p36&utm_source=destinationcommandcenter&utm_medium=affiliate&utm_campaign=cities&locale=en-US",
+      "https://www.viator.com/tours/St-Thomas/Snorkeling-with-Sea-Turtles-at-St-Thomas/d965-5199P36?mcid=42383&pid=P00306962&medium=api&target_lander=NONE&api_version=2.0&campaign=dcc-st-thomas-5199p36&utm_source=destinationcommandcenter&utm_medium=affiliate&utm_campaign=cities&locale=en-US",
     bookingChannelLabel: "Book Exact Listing 5199P36 (2h 00m • $89)",
   },
   {
@@ -1104,7 +1104,7 @@ const ST_THOMAS_OPTION_SPECS: InternalStThomasOptionSpec[] = [
     exactMeetingPointOrPickup:
       "Marriott's Frenchman's Cove Dock, 7338 Estate Bakkeroe, Charlotte Amalie, St. Thomas 00802 (30 min check-in before departure)",
     checkoutUrl:
-      "https://www.viator.com/tours/St-Thomas/St-Thomas-Catamaran-Sail-Buck-Island-National-Wildlife-Refuge/d965-7452P2?mcid=42383&pid=P00306962&medium=api&api_version=2.0&campaign=dcc-st-thomas-7452p2&utm_source=destinationcommandcenter&utm_medium=affiliate&utm_campaign=cities&locale=en-US",
+      "https://www.viator.com/tours/St-Thomas/St-Thomas-Catamaran-Sail-Buck-Island-National-Wildlife-Refuge/d965-7452P2?mcid=42383&pid=P00306962&medium=api&target_lander=NONE&api_version=2.0&campaign=dcc-st-thomas-7452p2&utm_source=destinationcommandcenter&utm_medium=affiliate&utm_campaign=cities&locale=en-US",
     focusTags: ["any_excursion_or_beach", "st_john_ferry_or_catamaran"],
     activityDurationMinutes: 180,
     checkInLeadMinutes: 30,
@@ -1143,12 +1143,12 @@ const ST_THOMAS_OPTION_SPECS: InternalStThomasOptionSpec[] = [
         organization: "The VI Cat / Viator 7452P2",
         title:
           "Turtle Cove Catamaran Snorkel and Sail at Little Buck Island STT (7452P2 — 180m, $119, Marriott's Frenchman's Cove Dock)",
-        url: "https://www.viator.com/tours/St-Thomas/St-Thomas-Catamaran-Sail-Buck-Island-National-Wildlife-Refuge/d965-7452P2?mcid=42383&pid=P00306962&medium=api&api_version=2.0&campaign=dcc-st-thomas-7452p2&utm_source=destinationcommandcenter&utm_medium=affiliate&utm_campaign=cities&locale=en-US",
+        url: "https://www.viator.com/tours/St-Thomas/St-Thomas-Catamaran-Sail-Buck-Island-National-Wildlife-Refuge/d965-7452P2?mcid=42383&pid=P00306962&medium=api&target_lander=NONE&api_version=2.0&campaign=dcc-st-thomas-7452p2&utm_source=destinationcommandcenter&utm_medium=affiliate&utm_campaign=cities&locale=en-US",
         checkedOn: "2026-11-06",
       },
     ],
     bookingHandoffUrl:
-      "https://www.viator.com/tours/St-Thomas/St-Thomas-Catamaran-Sail-Buck-Island-National-Wildlife-Refuge/d965-7452P2?mcid=42383&pid=P00306962&medium=api&api_version=2.0&campaign=dcc-st-thomas-7452p2&utm_source=destinationcommandcenter&utm_medium=affiliate&utm_campaign=cities&locale=en-US",
+      "https://www.viator.com/tours/St-Thomas/St-Thomas-Catamaran-Sail-Buck-Island-National-Wildlife-Refuge/d965-7452P2?mcid=42383&pid=P00306962&medium=api&target_lander=NONE&api_version=2.0&campaign=dcc-st-thomas-7452p2&utm_source=destinationcommandcenter&utm_medium=affiliate&utm_campaign=cities&locale=en-US",
     bookingChannelLabel:
       "Needs confirmation — Confirm berth transfer timing before booking 7452P2 (3h 00m • $119)",
   },

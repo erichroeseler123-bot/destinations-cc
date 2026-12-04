@@ -90,7 +90,7 @@ export function buildHydratedConciergePreset(
 
   if (presetId === "jfd_mvib0lba_2027_05_17") {
     const viatorUrl =
-      "https://www.viator.com/tours/Juneau/Juneau-Shore-Excursion-Helicopter-Dog-Sledding-Tour/d941-6251SHOREXDOGSLED?pid=P00058396&mcid=42383&medium=api&campaign=jfd-concierge-mvib0lba&startDate=2027-05-17&numTravelers=4";
+      "https://www.viator.com/tours/Juneau/Juneau-Shore-Excursion-Helicopter-Dog-Sledding-Tour/d941-6251SHOREXDOGSLED?pid=P00058396&mcid=42383&medium=api&target_lander=NONE&campaign=jfd-concierge-mvib0lba&startDate=2027-05-17&numTravelers=4";
     const viatorHandoffUrl = buildPresetHandoffUrl({
       product: "6251SHOREXDOGSLED",
       date: "2027-05-17",
@@ -162,7 +162,7 @@ export function buildHydratedConciergePreset(
   }
 
   const viatorUrl =
-    "https://www.viator.com/tours/Juneau/Juneau-Shore-Excursion-Helicopter-Tour-and-Guided-Icefield-Walk/d941-6251SHOREXICEWALK?pid=P00058396&mcid=42383&medium=api&campaign=jfd-concierge-mv1sadck&startDate=2027-06-14&numTravelers=2";
+    "https://www.viator.com/tours/Juneau/Juneau-Shore-Excursion-Helicopter-Tour-and-Guided-Icefield-Walk/d941-6251SHOREXICEWALK?pid=P00058396&mcid=42383&medium=api&target_lander=NONE&campaign=jfd-concierge-mv1sadck&startDate=2027-06-14&numTravelers=2";
   const viatorHandoffUrl = buildPresetHandoffUrl({
     product: "6251SHOREXICEWALK",
     date: "2027-06-14",
@@ -247,7 +247,7 @@ export function buildGenericJfdConciergeTemplate(options: {
   const partyNum = Number(options.partySize) || 2;
 
   const viatorUrl =
-    "https://www.viator.com/tours/Juneau/Juneau-Shore-Excursion-Helicopter-Tour-and-Guided-Icefield-Walk/d941-6251SHOREXICEWALK?pid=P00058396&mcid=42383&medium=api&campaign=jfd-concierge-general";
+    "https://www.viator.com/tours/Juneau/Juneau-Shore-Excursion-Helicopter-Tour-and-Guided-Icefield-Walk/d941-6251SHOREXICEWALK?pid=P00058396&mcid=42383&medium=api&target_lander=NONE&campaign=jfd-concierge-general";
   const handoffUrl = buildPresetHandoffUrl({
     product: "6251SHOREXICEWALK",
     date:
