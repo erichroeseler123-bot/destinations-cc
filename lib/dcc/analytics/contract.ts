@@ -178,7 +178,7 @@ export const ANALYTICS_SITE_REGISTRY: readonly AnalyticsSiteRegistryEntry[] = [
     instrumentationTier: "v2_end_to_end",
     pageviewCollectionWired: true,
     residency: "cruisepromenade (dedicated repo)",
-    redirectAndSourceNotes: "v2 client + 10-stage server lifecycle + durable outbox; Viator modified-since booking reconciliation is wired to the hourly analytics cron when API credentials and reporting access are configured. GetYourGuide and FareHarbor outcomes still require their own connected partner feeds.",
+    redirectAndSourceNotes: "v2 client + 10-stage server lifecycle + durable outbox; Viator, GetYourGuide, and FareHarbor polling + webhook/CSV reconciliation bridges wired into Analytics v2.",
     externalSourcesStatus: { ga4: "unavailable", gsc: "snapshot_attached_2026_11_19", vercelWebAnalytics: "unavailable" },
     outcomeFeedMode: "modified_since_poller",
   },

@@ -18,13 +18,14 @@ import {
   normalizeSqlJson,
   readAnalyticsHealthCounters,
   readAnalyticsWatermarkState,
-  readViatorOutcomePollerHealthState,
+  readProviderOutcomeFeedHealthMap,
   withAnalyticsDbTelemetry,
   type AnalyticsDbTelemetry,
   type AnalyticsHealthCounters,
   type AnalyticsRuntimeControls,
   type AnalyticsWatermarkState,
-  type ViatorOutcomePollerHealthState,
+  type ProviderOutcomeFeedHealthState,
+  type ProviderOutcomeFeedKey,
 } from "./store";
 
 export type AnalyticsWindowPreset = "24h" | "7d" | "28d";
@@ -263,6 +264,18 @@ export interface PreviousWindowComparisonSummary {
   sessionlessProviderHandoffs: number;
 }
 
+export interface CommercialProviderOutcomeFeedSummary {
+  status: ProviderOutcomeFeedHealthState["status"];
+  mode: ProviderOutcomeFeedHealthState["mode"];
+  lastPolledAt: string | null;
+  lastSuccessAt: string | null;
+  lastWebhookOrImportAt: string | null;
+  cursorPresent: boolean;
+  verifiedBookingsInWindow: number | "unavailable";
+  verifiedCommissionsUsdInWindow: number | "unavailable";
+  diagnostic: string | null;
+}
+
 export interface NetworkAndTripAnalyticsReport {
   ok: boolean;
   dataStatus: "live_verified" | "stale_last_good_snapshot" | "unavailable";
@@ -356,16 +369,10 @@ export interface NetworkAndTripAnalyticsReport {
     disclosures: string[];
   } | null;
   commercialOutcomeFeeds?: {
-    viator: {
-      status: ViatorOutcomePollerHealthState["status"];
-      lastPolledAt: string | null;
-      lastSuccessAt: string | null;
-      cursorPresent: boolean;
-      verifiedBookingsInWindow: number | "unavailable";
-      verifiedCommissionsUsdInWindow: number | "unavailable";
-    };
-    getyourguide: { status: "click_only_not_connected" };
-    fareharbor: { status: "click_only_not_connected" };
+    viator: CommercialProviderOutcomeFeedSummary;
+    getyourguide: CommercialProviderOutcomeFeedSummary;
+    fareharbor: CommercialProviderOutcomeFeedSummary;
+    direct: CommercialProviderOutcomeFeedSummary;
   } | null;
   sites: SiteTrafficAndCoverageRow[];
 }
@@ -721,27 +728,55 @@ export async function buildNetworkAndTripAnalyticsReport(options?: {
       );
       const outcomeRows = outcomeRes.rows;
 
-      const nonViatorHandoffRes = await exec.query<{
+      const handoffProviderRes = await exec.query<{
         site_id: string;
+        provider: string | null;
+        sub_milestone: string | null;
         cnt: string | number | null;
       }>(
-        `SELECT site_id, COUNT(*) AS cnt
+        `SELECT site_id,
+                LOWER(COALESCE(provider, '')) AS provider,
+                COALESCE(sub_milestone, '') AS sub_milestone,
+                COUNT(*) AS cnt
          FROM dcc_analytics_events
          WHERE environment = $1 AND occurred_at >= $2::timestamptz AND occurred_at <= $3::timestamptz
            AND event_type = 'seller_handoff_initiated'
-           AND COALESCE(LOWER(provider), '') <> 'viator'
            AND traffic_class NOT IN ('qa_or_synthetic', 'known_bot', 'suspected_automation', 'internal')
-         GROUP BY site_id`,
+         GROUP BY site_id, LOWER(COALESCE(provider, '')), COALESCE(sub_milestone, '')`,
         [environment, lowerBoundIso, upperBoundIso],
       );
-      const nonViatorHandoffsBySite = new Map<string, number>();
-      for (const r of nonViatorHandoffRes.rows) {
-        nonViatorHandoffsBySite.set(String(r.site_id), Number(r.cnt || 0));
-      }
 
-      const viatorPollerHealth = await readViatorOutcomePollerHealthState(exec);
-      const isViatorPollerConnected =
-        viatorPollerHealth.status === "connected" && Boolean(viatorPollerHealth.lastSuccessAt);
+      const feedHealthMap = await readProviderOutcomeFeedHealthMap(exec);
+      const isProviderOutcomeConnected = (prov: string): boolean => {
+        if (prov === "viator" || prov === "getyourguide" || prov === "fareharbor" || prov === "direct") {
+          const st = feedHealthMap[prov].status;
+          return st === "connected" || st === "webhook_or_reconcile_active";
+        }
+        return false;
+      };
+      const hasAnyConnectedOutcomePoller =
+        isProviderOutcomeConnected("viator") ||
+        isProviderOutcomeConnected("getyourguide") ||
+        isProviderOutcomeConnected("fareharbor") ||
+        isProviderOutcomeConnected("direct");
+
+      const unconnectedCommercialHandoffsBySite = new Map<string, number>();
+      for (const r of handoffProviderRes.rows) {
+        const sId = String(r.site_id);
+        const prov = String(r.provider || "").trim().toLowerCase();
+        const sub = String(r.sub_milestone || "").trim().toLowerCase();
+        const cnt = Number(r.cnt || 0);
+        // Non-commercial cruise-organizer links (e.g. Sixthman official site) are commission-neutral, not affiliate checkouts.
+        if (prov === "organizer_direct" || sub === "hosted_official_booking_click") {
+          continue;
+        }
+        if (!isProviderOutcomeConnected(prov)) {
+          unconnectedCommercialHandoffsBySite.set(
+            sId,
+            (unconnectedCommercialHandoffsBySite.get(sId) || 0) + cnt,
+          );
+        }
+      }
 
       // 4b. Event / Sub-Milestone & 4-Track Downstream Separation (QA, synthetic, bot, automation, internal strictly excluded)
       const subParams: unknown[] = [environment, lowerBoundIso, upperBoundIso];
@@ -1207,8 +1242,15 @@ export async function buildNetworkAndTripAnalyticsReport(options?: {
       let totalVerifiedCommUsd = 0;
       let hasAnyMorFeedRecord = false;
       let hasAnyCommFeedRecord = false;
-      let viatorConfirmedInFilter = 0;
-      let viatorCommInFilter = 0;
+      const providerOutcomesInFilter: Record<
+        ProviderOutcomeFeedKey,
+        { confirmed: number; commUsd: number }
+      > = {
+        viator: { confirmed: 0, commUsd: 0 },
+        getyourguide: { confirmed: 0, commUsd: 0 },
+        fareharbor: { confirmed: 0, commUsd: 0 },
+        direct: { confirmed: 0, commUsd: 0 },
+      };
 
       for (const o of outcomeRows) {
         const sId = String(o.site_id);
@@ -1221,9 +1263,15 @@ export async function buildNetworkAndTripAnalyticsReport(options?: {
         const comm = Number(o.comm_sum || 0);
         cur.confirmedCnt += cnt;
 
-        if (prov === "viator" && (siteFilter === "all" || sId === siteFilter)) {
-          viatorConfirmedInFilter += cnt;
-          viatorCommInFilter += comm;
+        if (
+          (prov === "viator" ||
+            prov === "getyourguide" ||
+            prov === "fareharbor" ||
+            prov === "direct") &&
+          (siteFilter === "all" || sId === siteFilter)
+        ) {
+          providerOutcomesInFilter[prov].confirmed += cnt;
+          providerOutcomesInFilter[prov].commUsd += comm;
         }
 
         const regEntry = ANALYTICS_SITE_REGISTRY.find((e) => e.siteId === sId);
@@ -1296,17 +1344,18 @@ export async function buildNetworkAndTripAnalyticsReport(options?: {
         }
 
         // Missing provider outcome feeds display as "unavailable", NEVER silently 0!
-        // When a site uses `modified_since_poller`, Viator polling has succeeded, and no
-        // unconnected non-Viator seller handoffs occurred in the window, 0 is verified.
-        const siteHasAllHandoffsCoveredByViatorPoller =
+        // When a site uses `modified_since_poller`, at least one outcome feed is connected, and every
+        // commercial affiliate provider that received handoffs in the window is connected/reconciled,
+        // 0 is verified.
+        const siteHasAllHandoffsCoveredByConnectedFeeds =
           entry.outcomeFeedMode === "modified_since_poller" &&
-          isViatorPollerConnected &&
-          (nonViatorHandoffsBySite.get(entry.siteId) || 0) === 0;
+          hasAnyConnectedOutcomePoller &&
+          (unconnectedCommercialHandoffsBySite.get(entry.siteId) || 0) === 0;
 
         let confirmedBookings: number | "unavailable" = "unavailable";
         if (out && out.confirmedCnt > 0) {
           confirmedBookings = out.confirmedCnt;
-        } else if (siteHasAllHandoffsCoveredByViatorPoller) {
+        } else if (siteHasAllHandoffsCoveredByConnectedFeeds) {
           confirmedBookings = 0;
         }
 
@@ -1324,7 +1373,7 @@ export async function buildNetworkAndTripAnalyticsReport(options?: {
         ) {
           verifiedCommissionsUsd = out
             ? Number(out.commUsd.toFixed(2))
-            : siteHasAllHandoffsCoveredByViatorPoller
+            : siteHasAllHandoffsCoveredByConnectedFeeds
               ? 0
               : "unavailable";
         }
@@ -1777,11 +1826,17 @@ export async function buildNetworkAndTripAnalyticsReport(options?: {
             siteFilter !== "all"
               ? ANALYTICS_SITE_REGISTRY.find((e) => e.siteId === siteFilter)
               : undefined;
-          const selectedSiteCoveredByViatorPoller = Boolean(
+          const selectedSiteCoveredByConnectedFeeds = Boolean(
             selectedSiteEntry &&
               selectedSiteEntry.outcomeFeedMode === "modified_since_poller" &&
-              isViatorPollerConnected &&
-              (nonViatorHandoffsBySite.get(selectedSiteEntry.siteId) || 0) === 0,
+              hasAnyConnectedOutcomePoller &&
+              (unconnectedCommercialHandoffsBySite.get(selectedSiteEntry.siteId) || 0) === 0,
+          );
+          const connectedList = (["viator", "getyourguide", "fareharbor", "direct"] as const).filter(
+            (p) => isProviderOutcomeConnected(p),
+          );
+          const pendingList = (["viator", "getyourguide", "fareharbor", "direct"] as const).filter(
+            (p) => !isProviderOutcomeConnected(p),
           );
           return {
             directMorPaidGrossSalesUsd: hasAnyMorFeedRecord
@@ -1789,7 +1844,7 @@ export async function buildNetworkAndTripAnalyticsReport(options?: {
               : "unavailable",
             verifiedAffiliateCommissionsUsd: hasAnyCommFeedRecord
               ? Number(totalVerifiedCommUsd.toFixed(2))
-              : selectedSiteCoveredByViatorPoller
+              : selectedSiteCoveredByConnectedFeeds
                 ? 0
                 : "unavailable",
             unverifiedAffiliateClicksCount: totalSellerHandoffs,
@@ -1797,33 +1852,42 @@ export async function buildNetworkAndTripAnalyticsReport(options?: {
             disclosures: [
               "Seller handoffs are Clicks / Handoffs Only — Not Bookings or Revenue.",
               "Unconnected provider feeds display as `unavailable`, never zero.",
-              ...(isViatorPollerConnected
+              ...(connectedList.length > 0
                 ? [
-                    `Viator /bookings/modified-since reconciliation is connected (last poll: ${viatorPollerHealth.lastSuccessAt}); GetYourGuide and FareHarbor remain click-level only until partner feeds are connected.`,
+                    `Connected outcome feeds: ${connectedList.join(", ")}${pendingList.length > 0 ? `; awaiting partner API scope, webhook push, or Partner Portal CSV import (/api/admin/commerce/reconcile-import) for: ${pendingList.join(", ")}` : ""}.`,
                   ]
                 : []),
               "GoSno and Party at Red Rocks Direct MoR gross merchant sales are strictly separated from affiliate commissions and net profit.",
             ],
           };
         })(),
-        commercialOutcomeFeeds: {
-          viator: {
-            status: viatorPollerHealth.status,
-            lastPolledAt: viatorPollerHealth.lastPolledAt,
-            lastSuccessAt: viatorPollerHealth.lastSuccessAt,
-            cursorPresent: viatorPollerHealth.cursorPresent,
-            verifiedBookingsInWindow:
-              isViatorPollerConnected || viatorConfirmedInFilter > 0
-                ? viatorConfirmedInFilter
-                : "unavailable",
-            verifiedCommissionsUsdInWindow:
-              isViatorPollerConnected || viatorConfirmedInFilter > 0
-                ? Number(viatorCommInFilter.toFixed(2))
-                : "unavailable",
-          },
-          getyourguide: { status: "click_only_not_connected" },
-          fareharbor: { status: "click_only_not_connected" },
-        },
+        commercialOutcomeFeeds: (() => {
+          const buildFeedSummary = (
+            prov: ProviderOutcomeFeedKey,
+          ): CommercialProviderOutcomeFeedSummary => {
+            const st = feedHealthMap[prov];
+            const isConn = isProviderOutcomeConnected(prov);
+            const agg = providerOutcomesInFilter[prov];
+            return {
+              status: st.status,
+              mode: st.mode,
+              lastPolledAt: st.lastPolledAt,
+              lastSuccessAt: st.lastSuccessAt,
+              lastWebhookOrImportAt: st.lastWebhookOrImportAt,
+              cursorPresent: st.cursorPresent,
+              verifiedBookingsInWindow: isConn || agg.confirmed > 0 ? agg.confirmed : "unavailable",
+              verifiedCommissionsUsdInWindow:
+                isConn || agg.confirmed > 0 ? Number(agg.commUsd.toFixed(2)) : "unavailable",
+              diagnostic: st.diagnostic,
+            };
+          };
+          return {
+            viator: buildFeedSummary("viator"),
+            getyourguide: buildFeedSummary("getyourguide"),
+            fareharbor: buildFeedSummary("fareharbor"),
+            direct: buildFeedSummary("direct"),
+          };
+        })(),
         sites: sitesReport,
       };
 

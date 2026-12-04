@@ -1282,6 +1282,147 @@ export async function writeViatorOutcomePollerHealthState(
   );
 }
 
+export type ProviderOutcomeFeedKey = "viator" | "getyourguide" | "fareharbor" | "direct";
+
+export interface ProviderOutcomeFeedHealthState {
+  provider: ProviderOutcomeFeedKey;
+  status:
+    | "connected"
+    | "webhook_or_reconcile_active"
+    | "partner_portal_or_webhook_required"
+    | "awaiting_first_poll"
+    | "not_configured"
+    | "not_enabled"
+    | "error";
+  mode: "api_poller" | "webhook_push" | "reconcile_import" | "unconfigured";
+  providerAccount: string | null;
+  lastPolledAt: string | null;
+  lastSuccessAt: string | null;
+  lastWebhookOrImportAt: string | null;
+  cursorPresent: boolean;
+  lastFetchedCount: number;
+  lastBridgedAnalyticsCount: number;
+  diagnostic: string | null;
+}
+
+const DEFAULT_PROVIDER_FEED_STATE = (
+  provider: ProviderOutcomeFeedKey,
+): ProviderOutcomeFeedHealthState => ({
+  provider,
+  status: "awaiting_first_poll",
+  mode: "unconfigured",
+  providerAccount: null,
+  lastPolledAt: null,
+  lastSuccessAt: null,
+  lastWebhookOrImportAt: null,
+  cursorPresent: false,
+  lastFetchedCount: 0,
+  lastBridgedAnalyticsCount: 0,
+  diagnostic: null,
+});
+
+export async function readProviderOutcomeFeedHealthMap(
+  exec?: AnalyticsQueryExecutor,
+): Promise<Record<ProviderOutcomeFeedKey, ProviderOutcomeFeedHealthState>> {
+  const base: Record<ProviderOutcomeFeedKey, ProviderOutcomeFeedHealthState> = {
+    viator: DEFAULT_PROVIDER_FEED_STATE("viator"),
+    getyourguide: DEFAULT_PROVIDER_FEED_STATE("getyourguide"),
+    fareharbor: DEFAULT_PROVIDER_FEED_STATE("fareharbor"),
+    direct: DEFAULT_PROVIDER_FEED_STATE("direct"),
+  };
+  try {
+    const executor = exec || (await getAnalyticsExecutor());
+    const viatorLegacy = await readViatorOutcomePollerHealthState(executor);
+    if (viatorLegacy.status !== "awaiting_first_poll" || viatorLegacy.lastPolledAt) {
+      base.viator = {
+        provider: "viator",
+        status: viatorLegacy.status,
+        mode: viatorLegacy.status === "connected" ? "api_poller" : "unconfigured",
+        providerAccount: viatorLegacy.providerAccount,
+        lastPolledAt: viatorLegacy.lastPolledAt,
+        lastSuccessAt: viatorLegacy.lastSuccessAt,
+        lastWebhookOrImportAt: null,
+        cursorPresent: viatorLegacy.cursorPresent,
+        lastFetchedCount: viatorLegacy.lastFetchedCount,
+        lastBridgedAnalyticsCount: viatorLegacy.lastBridgedAnalyticsCount,
+        diagnostic: viatorLegacy.lastError,
+      };
+    }
+
+    const { rows } = await executor.query<{
+      control_key: string;
+      str_value: string | null;
+    }>(
+      "SELECT control_key, str_value FROM dcc_analytics_runtime_controls WHERE control_key LIKE 'outcome_feed_state:%'",
+    );
+    for (const r of rows) {
+      const key = r.control_key.slice("outcome_feed_state:".length).trim() as ProviderOutcomeFeedKey;
+      if (
+        (key === "viator" || key === "getyourguide" || key === "fareharbor" || key === "direct") &&
+        r.str_value
+      ) {
+        const parsed = normalizeSqlJson<Partial<ProviderOutcomeFeedHealthState>>(r.str_value, {});
+        base[key] = {
+          ...base[key],
+          ...parsed,
+          provider: key,
+        };
+      }
+    }
+    return base;
+  } catch {
+    return base;
+  }
+}
+
+export async function writeProviderOutcomeFeedHealthState(
+  state: ProviderOutcomeFeedHealthState,
+  actor = "cron:analytics_process",
+): Promise<void> {
+  const nowIso = state.lastPolledAt || state.lastWebhookOrImportAt || new Date().toISOString();
+  const exec = await getAnalyticsExecutor();
+  const isHealthy =
+    state.status === "connected" || state.status === "webhook_or_reconcile_active";
+  await exec.query(
+    `INSERT INTO dcc_analytics_runtime_controls (control_key, bool_value, str_value, updated_by, updated_at)
+     VALUES ($1, $2, $3, $4, $5::timestamptz)
+     ON CONFLICT (control_key) DO UPDATE SET
+       bool_value = excluded.bool_value,
+       str_value = excluded.str_value,
+       updated_by = excluded.updated_by,
+       updated_at = excluded.updated_at`,
+    [`outcome_feed_state:${state.provider}`, isHealthy, JSON.stringify(state), actor, nowIso],
+  );
+}
+
+export async function recordProviderWebhookOrImportSync(params: {
+  provider: ProviderOutcomeFeedKey;
+  mode: "webhook_push" | "reconcile_import";
+  providerAccount?: string | null;
+  bridgedCount: number;
+  actor?: string;
+}): Promise<void> {
+  const nowIso = new Date().toISOString();
+  const map = await readProviderOutcomeFeedHealthMap();
+  const prev = map[params.provider];
+  await writeProviderOutcomeFeedHealthState(
+    {
+      ...prev,
+      provider: params.provider,
+      status: prev.status === "connected" ? "connected" : "webhook_or_reconcile_active",
+      mode: prev.status === "connected" ? prev.mode : params.mode,
+      providerAccount: params.providerAccount ?? prev.providerAccount,
+      lastWebhookOrImportAt: nowIso,
+      lastBridgedAnalyticsCount: params.bridgedCount,
+      diagnostic:
+        prev.status === "connected"
+          ? prev.diagnostic
+          : `Active via ${params.mode} (last sync: ${nowIso})`,
+    },
+    params.actor || `sync:${params.mode}`,
+  );
+}
+
 export async function enqueueNormalizedAnalyticsBatch(params: {
   records: NormalizedAnalyticsRecord[];
   maxQueueDepth?: number;
