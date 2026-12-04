@@ -2050,11 +2050,54 @@ describe("121 — DCC Network Traffic & Trip-Lifecycle Analytics v2", () => {
             path: "/hosted-cruises/templeton-tours/journeys-of-paul",
             contentFamily: "hosted_group",
           },
+          // Passive viewport card impressions must land in `card_impressions` and NEVER inflate `clicks_and_intent` or `guideEngagements`
+          {
+            logicalEventId: "evt_curr_card_view_1",
+            eventType: "guide_engaged",
+            subMilestone: "hosted_port_tour_card_viewed",
+            isTemplateOrHydration: true,
+            occurredAt: "2026-12-03T15:05:15.000Z",
+            site: "cruisepromenade",
+            environment: "production",
+            browserSeed: "bseed_curr_1",
+            sessionId: "sess_curr_1",
+            path: "/hosted-cruises/entertainment-cruise-productions/star-trek-the-cruise-x-2027",
+            contentFamily: "hosted_group",
+            provider: "fareharbor",
+            productCode: "fh:jetskicozumel:518403",
+            props: {
+              sailingSlug: "star-trek-the-cruise-x-2027",
+              portDate: "2027-02-22",
+              activityCategory: "reef_snorkeling_catamaran",
+              cardPosition: 1,
+            },
+          },
+          {
+            logicalEventId: "evt_curr_card_view_2",
+            eventType: "guide_engaged",
+            subMilestone: "hosted_port_tour_card_viewed",
+            isTemplateOrHydration: true,
+            occurredAt: "2026-12-03T15:05:16.000Z",
+            site: "cruisepromenade",
+            environment: "production",
+            browserSeed: "bseed_curr_1",
+            sessionId: "sess_curr_1",
+            path: "/hosted-cruises/entertainment-cruise-productions/star-trek-the-cruise-x-2027",
+            contentFamily: "hosted_group",
+            provider: "viator",
+            productCode: "viator:5553274P1",
+            props: {
+              sailingSlug: "star-trek-the-cruise-x-2027",
+              portDate: "2027-02-22",
+              activityCategory: "atv_zipline_adventure",
+              cardPosition: 2,
+            },
+          },
         ],
       }),
       headers: cpHeaders,
     });
-    assert.equal(collectRes.queuedCount, 10);
+    assert.equal(collectRes.queuedCount, 12);
     await runAnalyticsWorker({ nowMs: Date.parse("2026-12-04T10:05:00.000Z") });
 
     const report = await buildNetworkAndTripAnalyticsReport({
@@ -2065,10 +2108,27 @@ describe("121 — DCC Network Traffic & Trip-Lifecycle Analytics v2", () => {
       bypassCache: true,
     });
 
-    // Current window: 1 multi-view ID, 2 hosted_group pv, 1 savedPlanChanges (`hosted_port_meetup_checkin_created`), 2 clicksAndIntent (`explicit_interaction` + `hosted_port_meetup_checkin_removed`)
+    // Current window: 1 multi-view ID, 2 hosted_group pv, 1 savedPlanChanges (`hosted_port_meetup_checkin_created`),
+    // 2 clicksAndIntent (`explicit_interaction` + `hosted_port_meetup_checkin_removed`), AND 2 separated `cardImpressions`!
     assert.equal(report.trafficSummary?.multiPageviewBrowserIds, 1);
     assert.equal(report.downstreamTrackSeparation?.savedPlanChanges.observedEvents, 1);
     assert.equal(report.downstreamTrackSeparation?.clicksAndIntent.observedEvents, 2);
+    assert.equal(report.downstreamTrackSeparation?.cardImpressions.observedEvents, 2);
+    const cardViewRow = report.eventSubMilestoneBreakdown.find(
+      (r) => r.subMilestone === "hosted_port_tour_card_viewed",
+    );
+    assert.equal(cardViewRow?.trackKey, "card_impressions");
+    assert.equal(cardViewRow?.observedEvents, 2);
+    const hostedFamilyRow = report.byContentFamily.find((f) => f.contentFamily === "hosted_group");
+    assert.equal(hostedFamilyRow?.guideEngagements, 2);
+
+    const safePortProps = sanitizeAnalyticsProps({
+      portDate: "2027-02-22",
+      travelDate: "2027-02-22",
+      cardPosition: 2,
+    });
+    assert.equal(safePortProps.portDate, "2027-02-22");
+    assert.equal(Object.keys(safePortProps).includes("travelDate"), false);
 
     // Prior window comparison (`[2026-12-02T10:00:00.000Z, 2026-12-03T10:00:00.000Z)`)
     const prev = report.previousWindowComparison!;

@@ -174,6 +174,12 @@ function trackBadge(trackKey: string) {
           Clicks &amp; Intent
         </span>
       );
+    case "card_impressions":
+      return (
+        <span className="rounded border border-slate-400/40 bg-slate-500/15 px-1.5 py-0.5 text-[10px] font-medium text-slate-300">
+          Card Impression (Passive)
+        </span>
+      );
     case "saved_plan_changes":
       return (
         <span className="rounded border border-emerald-400/40 bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-200">
@@ -942,9 +948,19 @@ export default function AnalyticsDashboardClient({
                     browser IDs
                   </div>
                   <div className="mt-1 text-[11px] text-zinc-500">
-                    UI clicks, compare/claim intent, details &amp; guide opens (excludes persisted
-                    saves/claims)
+                    UI clicks, compare/claim intent, details &amp; guide opens (excludes passive
+                    card impressions &amp; persisted saves/claims)
                   </div>
+                  {report.downstreamTrackSeparation.cardImpressions.observedEvents > 0 && (
+                    <div className="mt-1 text-[11px] text-slate-400">
+                      Separated passive card views:{" "}
+                      <strong>
+                        {report.downstreamTrackSeparation.cardImpressions.observedEvents.toLocaleString()}
+                      </strong>{" "}
+                      ({report.downstreamTrackSeparation.cardImpressions.distinctSessions.toLocaleString()}{" "}
+                      sessions)
+                    </div>
+                  )}
                 </div>
 
                 <div

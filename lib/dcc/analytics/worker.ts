@@ -635,7 +635,7 @@ async function recomputeHourlyRollupSlice(
        content_family,
        traffic_class,
        SUM(CASE WHEN event_type = 'page_viewed' THEN 1 ELSE 0 END) AS pageviews_count,
-       SUM(CASE WHEN event_type = 'guide_engaged' THEN 1 ELSE 0 END) AS guide_engagements_count,
+       SUM(CASE WHEN event_type = 'guide_engaged' AND COALESCE(sub_milestone, '') NOT IN ('explicit_interaction', 'hosted_port_tour_card_viewed') AND COALESCE(is_template_or_hydration, FALSE) = FALSE THEN 1 ELSE 0 END) AS guide_engagements_count,
        SUM(CASE WHEN event_type = 'printable_view_opened' THEN 1 ELSE 0 END) AS printable_opens_count,
        SUM(CASE WHEN event_type = 'cross_site_handoff_clicked' THEN 1 ELSE 0 END) AS cross_site_clicks_count,
        SUM(CASE WHEN event_type = 'cross_site_handoff_arrived' THEN 1 ELSE 0 END) AS cross_site_arrivals_count,
