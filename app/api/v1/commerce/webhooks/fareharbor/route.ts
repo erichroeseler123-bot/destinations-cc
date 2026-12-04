@@ -19,6 +19,7 @@ import {
 } from "@/lib/dcc/commerce";
 import { appendCorridorEventDurably } from "@/lib/dcc/telemetry/corridorEvents";
 import { separateFareHarborCommissionBreakdown } from "@/lib/wno/riverboatComparisonFunnel";
+import { bridgeAndMaterializeCommercialOutcomes } from "@/lib/dcc/analytics/viatorOutcomeBridge";
 
 export const dynamic = "force-dynamic";
 
@@ -200,12 +201,6 @@ export async function POST(request: Request) {
       assertCallerIsNotWtaReferralKey(maybeDccCaller, "booking");
     }
 
-    // 2. Enforce production activation gate while commercial terms are unsigned
-    const gate = evaluateWtaAffiliateActivationGate();
-    if (gate.isProductionRuntime && !gate.productionActivationAllowed) {
-      throw new WtaAffiliateProductionGateError(gate);
-    }
-
     const incomingBooking = (
       body.booking && typeof body.booking === "object"
         ? body.booking
@@ -226,6 +221,27 @@ export async function POST(request: Request) {
         url.searchParams.get("company") ||
         "coastalhelicopters",
     ).trim();
+
+    // 2. Enforce WTA production activation gate on WTA/Coastal Helicopters webhooks while commercial terms are unsigned;
+    // allow verified owned FHDN (`aktourcenter` / `cp_`) webhooks for non-WTA suppliers to reconcile immediately.
+    const affiliateShortname = String(
+      (incomingBooking?.affiliate_company as { shortname?: unknown } | undefined)?.shortname ||
+        url.searchParams.get("asn") ||
+        "",
+    )
+      .trim()
+      .toLowerCase();
+    const isOwnedNonWtaFhdnBooking =
+      companyShortname.toLowerCase() !== "coastalhelicopters" &&
+      (affiliateShortname === "aktourcenter" ||
+        (typeof body.handoffId === "string" && body.handoffId.startsWith("hndf_")));
+
+    if (!isOwnedNonWtaFhdnBooking) {
+      const gate = evaluateWtaAffiliateActivationGate();
+      if (gate.isProductionRuntime && !gate.productionActivationAllowed) {
+        throw new WtaAffiliateProductionGateError(gate);
+      }
+    }
     const lookupBaseUrlOverride =
       typeof body.lookupBaseUrl === "string"
         ? body.lookupBaseUrl
@@ -277,6 +293,10 @@ export async function POST(request: Request) {
               : typeof body.source === "string"
                 ? body.source
                 : null,
+        });
+        await bridgeAndMaterializeCommercialOutcomes([lookupConfirmation.bookingOutcome], {
+          mode: "webhook_push",
+          actor: "webhook:fareharbor_authorized_lookup",
         });
 
         return buildMachineJsonResponse(
@@ -364,6 +384,10 @@ export async function POST(request: Request) {
           : typeof body.source === "string"
             ? body.source
             : null,
+    });
+    await bridgeAndMaterializeCommercialOutcomes([bookingOutcome], {
+      mode: "webhook_push",
+      actor: "webhook:fareharbor_token",
     });
 
     return buildMachineJsonResponse(

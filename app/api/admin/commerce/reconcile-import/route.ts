@@ -13,6 +13,7 @@ import {
 } from "@/lib/dcc/commerce";
 import { syncAuthorizedBookingToCruisePromenade } from "@/lib/dcc/commerce/directOperatorActivationKit";
 import { syncDurableLedgerWithPostgres } from "@/lib/dcc/storage/durableTransactionalStore";
+import { bridgeAndMaterializeCommercialOutcomes } from "@/lib/dcc/analytics/viatorOutcomeBridge";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -428,6 +429,7 @@ export async function POST(request: Request) {
   let rejectedCount = 0;
   let importedGrossUsd = 0;
   let importedCommissionUsd = 0;
+  const importedOutcomesForAnalytics: CommercialOutcomeRecord[] = [];
   const cpSyncDispatches: Promise<unknown>[] = [];
   const cpSyncShareCodes: string[] = [];
 
@@ -711,6 +713,7 @@ export async function POST(request: Request) {
     }
 
     importedCount += 1;
+    importedOutcomesForAnalytics.push(outcome);
     if (outcome.reconciliationStatus === "matched") {
       matchedHandoffCount += 1;
     } else {
@@ -770,6 +773,15 @@ export async function POST(request: Request) {
   // Persist durable ledger state after batch reconciliation
   await syncDurableLedgerWithPostgres({ forcePushLocal: true });
 
+  // Bridge imported outcomes (Viator, GetYourGuide, FareHarbor, Direct/Rezgo) into Analytics v2
+  const analyticsBridge = await bridgeAndMaterializeCommercialOutcomes(
+    importedOutcomesForAnalytics,
+    {
+      mode: "reconcile_import",
+      actor: "admin:reconcile_import",
+    },
+  );
+
   // Non-blocking Cruise Promenade booking sync (bounded to 1.8s timeout inside helper; fire-and-forget)
   if (cpSyncDispatches.length > 0) {
     void Promise.allSettled(cpSyncDispatches);
@@ -796,6 +808,7 @@ export async function POST(request: Request) {
       importedCommissionUsd,
       cpSyncTriggeredCount: cpSyncShareCodes.length,
       cpSyncShareCodes,
+      analyticsBridge,
       readiness: buildWebhookReadinessSummary(),
       operatorMorSettlementSummary:
         buildOperatorMorLedgerFromDirectOutcomes(updatedDirectOutcomes),

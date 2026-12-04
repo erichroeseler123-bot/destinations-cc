@@ -20,6 +20,7 @@ import {
   type FareHarborExternalBookingRecord,
   type WtaCommissionSettlementRecord,
 } from "@/lib/dcc/commerce";
+import { bridgeAndMaterializeCommercialOutcomes } from "@/lib/dcc/analytics/viatorOutcomeBridge";
 
 export const dynamic = "force-dynamic";
 
@@ -221,6 +222,10 @@ export async function POST(request: Request) {
         booking: body.booking as FareHarborExternalBookingRecord,
         handoffId: typeof body.handoffId === "string" ? body.handoffId : undefined,
       });
+      await bridgeAndMaterializeCommercialOutcomes([fhOutcome], {
+        mode: "webhook_push",
+        actor: `outcomes:${reporterClientId}`,
+      });
       return buildMachineJsonResponse(
         {
           ok: true,
@@ -415,6 +420,10 @@ export async function POST(request: Request) {
         typeof body.paidCommissionAmount === "number" ? body.paidCommissionAmount : null,
       rawPayload: body,
     });
+    await bridgeAndMaterializeCommercialOutcomes([gygOutcome], {
+      mode: "webhook_push",
+      actor: `outcomes:${reporterClientId}`,
+    });
 
     return buildMachineJsonResponse(
       {
@@ -501,6 +510,10 @@ export async function POST(request: Request) {
       typeof body.cancellationReason === "string" ? body.cancellationReason : null,
     rawPayload: body,
     traceparent,
+  });
+  await bridgeAndMaterializeCommercialOutcomes([outcome], {
+    mode: "webhook_push",
+    actor: `outcomes:${reporterClientId}`,
   });
 
   return buildMachineJsonResponse(

@@ -37,9 +37,17 @@ import {
 } from "@/lib/dcc/analytics/reporting";
 import { OPTIONS as collectOptions, POST as collectPost } from "@/app/api/v2/analytics/collect/route";
 import { GET as adminReportGet } from "@/app/api/admin/analytics/report/route";
-import { pollAndBridgeViatorOutcomes } from "@/app/api/internal/analytics/process/route";
+import {
+  pollAndBridgeFareHarborOutcomes,
+  pollAndBridgeGetYourGuideOutcomes,
+  pollAndBridgeViatorOutcomes,
+} from "@/app/api/internal/analytics/process/route";
+import { bridgeAndMaterializeCommercialOutcomes } from "@/lib/dcc/analytics/viatorOutcomeBridge";
 import { GET as goOutGet } from "@/app/go/out/route";
-import { resetCommercialMemoryStoreForTests } from "@/lib/dcc/commerce";
+import {
+  recordCommercialOutcome,
+  resetCommercialMemoryStoreForTests,
+} from "@/lib/dcc/commerce";
 import { buildUnifiedPortfolioFunnelReport } from "@/lib/dcc/commerce/portfolioFunnelReport";
 import type { DurableLedgerState } from "@/lib/dcc/storage/durableTransactionalStore";
 
@@ -2245,7 +2253,7 @@ describe("121 — DCC Network Traffic & Trip-Lifecycle Analytics v2", () => {
     assert.equal(zeroBookingsReport.commercialOutcomeFeeds?.viator.verifiedBookingsInWindow, 0);
     assert.equal(
       zeroBookingsReport.commercialOutcomeFeeds?.getyourguide.status,
-      "click_only_not_connected",
+      "awaiting_first_poll",
     );
     const cpZeroRow = zeroBookingsReport.sites.find((s) => s.siteId === "cruisepromenade");
     assert.equal(cpZeroRow?.confirmedBookings, 0);
@@ -2403,5 +2411,239 @@ describe("121 — DCC Network Traffic & Trip-Lifecycle Analytics v2", () => {
       1,
     );
     assert.equal(cancelledReport.tripLifecycle?.milestones.stage10_confirmedOutcome, 0);
+  });
+
+  test("121m. Multi-provider CP outcome coverage: GYG poller, FareHarbor poller/webhook, CSV reconcile-import, and organizer_direct non-commercial exclusion", async () => {
+    resetTestSqliteStore();
+    resetCommercialMemoryStoreForTests();
+
+    const cpServerHeaders = new Headers({
+      host: "cruisepromenade.com",
+      origin: "https://cruisepromenade.com",
+      "x-dcc-internal-secret": "test-internal-secret-121",
+      "user-agent":
+        "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 Chrome/131.0 Safari/537.36",
+      "accept-language": "en-US,en;q=0.9",
+    });
+
+    // 1. Emit CP trip + Viator, GetYourGuide, FareHarbor, Direct/Rezgo, AND non-commercial organizer_direct clicks
+    await collectAnalyticsRawPayload({
+      rawBodyText: JSON.stringify({
+        deliveryId: "dlv_121m_multi",
+        events: [
+          {
+            logicalEventId: "evt_121m_pv",
+            eventType: "page_viewed",
+            occurredAt: "2026-12-04T13:00:00.000Z",
+            site: "cruisepromenade",
+            environment: "production",
+            browserSeed: "bseed_121m_org",
+            sessionId: "sess_121m_org",
+            path: "/hosted-cruises/sixthman",
+            contentFamily: "hosted_group",
+          },
+          {
+            logicalEventId: "evt_121m_persisted",
+            eventType: "trip_persisted",
+            occurredAt: "2026-12-04T13:02:00.000Z",
+            site: "cruisepromenade",
+            environment: "production",
+            browserSeed: "bseed_121m_org",
+            sessionId: "sess_121m_org",
+            tripIdentifier: "CPPLAN121M",
+            contentFamily: "hosted_group",
+            partyHeadcountTotal: 4,
+          },
+          // Non-commercial cruise organizer links must NEVER block verified 0 booking counts!
+          {
+            logicalEventId: "evt_121m_organizer_click",
+            eventType: "seller_handoff_initiated",
+            occurredAt: "2026-12-04T13:03:00.000Z",
+            site: "cruisepromenade",
+            environment: "production",
+            browserSeed: "bseed_121m_org",
+            sessionId: "sess_121m_org",
+            provider: "organizer_direct",
+            contentFamily: "hosted_group",
+          },
+          {
+            logicalEventId: "evt_121m_official_click",
+            eventType: "seller_handoff_initiated",
+            subMilestone: "hosted_official_booking_click",
+            occurredAt: "2026-12-04T13:04:00.000Z",
+            site: "cruisepromenade",
+            environment: "production",
+            browserSeed: "bseed_121m_org",
+            sessionId: "sess_121m_org",
+            provider: "unspecified",
+            contentFamily: "hosted_group",
+          },
+          {
+            logicalEventId: "evt_121m_viator_click",
+            eventType: "seller_handoff_initiated",
+            occurredAt: "2026-12-04T13:05:00.000Z",
+            site: "cruisepromenade",
+            environment: "production",
+            browserSeed: "bseed_121m_org",
+            sessionId: "sess_121m_org",
+            tripIdentifier: "CPPLAN121M",
+            handoffId: "hndf_cp_viator_121m",
+            provider: "viator",
+            contentFamily: "hosted_group",
+          },
+        ],
+      }),
+      headers: cpServerHeaders,
+    });
+    await runAnalyticsWorker({ nowMs: Date.parse("2026-12-04T13:10:00.000Z") });
+
+    // Viator connected + organizer_direct clicks present -> CP confirmedBookings is verified 0 (NOT "unavailable"!)
+    await pollAndBridgeViatorOutcomes({
+      customFetchPage: async () => ({ nextCursor: "c_121m_v1", bookings: [] }),
+    });
+    const afterOrganizerReport = await buildNetworkAndTripAnalyticsReport({
+      environment: "production",
+      siteId: "cruisepromenade",
+      startIso: "2026-12-04T12:50:00.000Z",
+      endIso: "2026-12-04T15:00:00.000Z",
+      bypassCache: true,
+    });
+    assert.equal(afterOrganizerReport.sites[0]?.confirmedBookings, 0);
+
+    // 2. Add GetYourGuide + FareHarbor clicks
+    await collectAnalyticsRawPayload({
+      rawBodyText: JSON.stringify({
+        events: [
+          {
+            logicalEventId: "evt_121m_gyg_click",
+            eventType: "seller_handoff_initiated",
+            occurredAt: "2026-12-04T13:12:00.000Z",
+            site: "cruisepromenade",
+            environment: "production",
+            browserSeed: "bseed_121m_org",
+            sessionId: "sess_121m_org",
+            tripIdentifier: "CPPLAN121M",
+            handoffId: "hndf_cp_gyg_121m",
+            provider: "getyourguide",
+            contentFamily: "hosted_group",
+          },
+          {
+            logicalEventId: "evt_121m_fh_click",
+            eventType: "seller_handoff_initiated",
+            occurredAt: "2026-12-04T13:14:00.000Z",
+            site: "cruisepromenade",
+            environment: "production",
+            browserSeed: "bseed_121m_org",
+            sessionId: "sess_121m_org",
+            tripIdentifier: "CPPLAN121M",
+            handoffId: "hndf_cp_fh_121m",
+            provider: "fareharbor",
+            contentFamily: "hosted_group",
+          },
+        ],
+      }),
+      headers: cpServerHeaders,
+    });
+    await runAnalyticsWorker({ nowMs: Date.parse("2026-12-04T13:15:00.000Z") });
+
+    // When GYG returns 403 (catalog-only token) and FareHarbor returns 403 (`aktourcenter` not yet enabled),
+    // diagnostics surface clearly and overall CP stays "unavailable" until reconciled.
+    const gyg403 = await pollAndBridgeGetYourGuideOutcomes({
+      customFetchBookings: async () => ({ status: 403, body: { error: "forbidden" } }),
+    });
+    assert.equal(gyg403.status, "partner_portal_or_webhook_required");
+    const fh403 = await pollAndBridgeFareHarborOutcomes({
+      customFetchCompaniesAndBookings: async () => ({
+        status: 403,
+        errorText: "Please contact support@fareharbor.com to enable access for 'aktourcenter'",
+      }),
+    });
+    assert.equal(fh403.status, "partner_portal_or_webhook_required");
+
+    const preConnectReport = await buildNetworkAndTripAnalyticsReport({
+      environment: "production",
+      siteId: "cruisepromenade",
+      startIso: "2026-12-04T12:50:00.000Z",
+      endIso: "2026-12-04T15:00:00.000Z",
+      bypassCache: true,
+    });
+    assert.equal(preConnectReport.sites[0]?.confirmedBookings, "unavailable");
+    assert.equal(
+      preConnectReport.commercialOutcomeFeeds?.getyourguide.status,
+      "partner_portal_or_webhook_required",
+    );
+    assert.match(
+      preConnectReport.commercialOutcomeFeeds?.fareharbor.diagnostic || "",
+      /aktourcenter/,
+    );
+
+    // 3. Reconcile GYG via Partner Portal CSV import (`reconcile_import`) + FareHarbor via External API / webhook:
+    //    both GYG and FareHarbor become connected, unlocking CP's overall confirmedBookings & verifiedCommissionsUsd!
+    const gygCsvOutcome = await recordCommercialOutcome({
+      reporterClientId: "admin:owner-control-center-reconcile-importer",
+      reporterProvenance: "authorized_operational_evidence",
+      provider: "getyourguide",
+      providerAccount: "F2MMUUH",
+      providerBookingRef: "GYG-CP-121M-01",
+      eventType: "COMMISSION_RECONCILED",
+      providerEventTime: "2026-12-04T13:30:00.000Z",
+      handoffId: "hndf_cp_gyg_121m",
+      bookedProductCode: "t598272",
+      bookingValueAmount: 300,
+      bookingValueCurrency: "USD",
+      paidCommissionAmount: 24,
+      paidCommissionCurrency: "USD",
+      rawPayload: { shareCode: "CPPLAN121M", importFormat: "csv" },
+    });
+    await bridgeAndMaterializeCommercialOutcomes([gygCsvOutcome], {
+      mode: "reconcile_import",
+      actor: "test:121m_csv",
+    });
+
+    const fhConnected = await pollAndBridgeFareHarborOutcomes({
+      customFetchCompaniesAndBookings: async () => ({
+        status: 200,
+        bookings: [
+          {
+            uuid: "fh-uuid-121m-01",
+            status: "booked",
+            created_at: "2026-12-04T13:40:00.000Z",
+            affiliate_company: { shortname: "aktourcenter" },
+            voucher_number: "cp_juneau__hndf_cp_fh_121m",
+            receipt_total: 40000,
+          },
+        ],
+      }),
+    });
+    assert.equal(fhConnected.status, "ok");
+    await runAnalyticsWorker({ nowMs: Date.parse("2026-12-04T13:45:00.000Z") });
+
+    const allConnectedReport = await buildNetworkAndTripAnalyticsReport({
+      environment: "production",
+      siteId: "cruisepromenade",
+      startIso: "2026-12-04T12:50:00.000Z",
+      endIso: "2026-12-04T15:00:00.000Z",
+      bypassCache: true,
+    });
+    assert.equal(allConnectedReport.sites[0]?.confirmedBookings, 2);
+    assert.equal(allConnectedReport.sites[0]?.verifiedCommissionsUsd, 24);
+    assert.equal(
+      allConnectedReport.commercialOutcomeFeeds?.getyourguide.status,
+      "webhook_or_reconcile_active",
+    );
+    assert.equal(
+      allConnectedReport.commercialOutcomeFeeds?.getyourguide.verifiedBookingsInWindow,
+      1,
+    );
+    assert.equal(
+      allConnectedReport.commercialOutcomeFeeds?.getyourguide.verifiedCommissionsUsdInWindow,
+      24,
+    );
+    assert.equal(allConnectedReport.commercialOutcomeFeeds?.fareharbor.status, "connected");
+    assert.equal(
+      allConnectedReport.commercialOutcomeFeeds?.fareharbor.verifiedBookingsInWindow,
+      1,
+    );
+    assert.equal(allConnectedReport.tripLifecycle?.milestones.stage10_confirmedOutcome, 1);
   });
 });
