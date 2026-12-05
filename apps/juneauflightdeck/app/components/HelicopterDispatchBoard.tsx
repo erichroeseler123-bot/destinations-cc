@@ -294,6 +294,7 @@ export default function HelicopterDispatchBoard({
           initialDate={initialDate}
           initialPassengerCount={initialPassengerCount}
           showHeader={false}
+          excludeProductCodes={["6251SHOREXICEWALK"]}
           headline={
             isSkagway
               ? "Juneau & Skagway Corridor Glacier Helicopter Reference"
