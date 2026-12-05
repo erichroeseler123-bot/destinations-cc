@@ -4,6 +4,7 @@ export interface JuneauFlightDeckPlanningCalloutProps {
   heading?: string;
   contextLabel?: string;
   testId?: string;
+  showCoastalAvailability?: boolean;
 }
 
 export const JFD_GLACIER_WEATHER_URL =
@@ -13,10 +14,25 @@ export const JFD_WEIGHT_AND_SEATING_URL =
 export const JFD_CANCELED_BACKUP_URL =
   "https://juneauflightdeck.com/juneau/what-to-do-if-helicopter-tour-canceled";
 
+const COASTAL_FAREHARBOR_CALENDAR =
+  "https://fareharbor.com/embeds/book/coastalhelicopters/items/413056/calendar/?asn=aktourcenter&asn-ref=lfse-coastal-icefield-413056&full-items=yes";
+const coastalHandoffParams = new URLSearchParams({
+  site: "lastfrontiershoreexcursions.com",
+  provider: "fareharbor",
+  account: "aktourcenter",
+  product: "413056",
+  campaign: "lfse-coastal-fhdn",
+  sourcePage: "/operators/coastal-helicopters",
+  url: COASTAL_FAREHARBOR_CALENDAR,
+});
+export const LFSE_COASTAL_FAREHARBOR_HANDOFF_URL =
+  `https://www.destinationcommandcenter.com/go/commerce/handoff?${coastalHandoffParams.toString()}`;
+
 export function JuneauFlightDeckPlanningCallout({
   heading = "Juneau Glacier Flightseeing Planning Guides",
   contextLabel = "Juneau Flight Deck · Aviation Planning Resource",
   testId = "juneau-flight-deck-planning-callout",
+  showCoastalAvailability = false,
 }: JuneauFlightDeckPlanningCalloutProps) {
   return (
     <aside className="lfse-jfd-callout" data-testid={testId}>
@@ -77,6 +93,18 @@ export function JuneauFlightDeckPlanningCallout({
             Mendenhall shuttles, and refund rules.
           </span>
         </a>
+        {showCoastalAvailability && (
+          <a
+            href={LFSE_COASTAL_FAREHARBOR_HANDOFF_URL}
+            className="lfse-jfd-link-card"
+          >
+            <strong>Check Coastal Icefield Excursion availability ↗</strong>
+            <span>
+              Tracked FareHarbor partner checkout for Coastal item 413056. Coastal confirms
+              live dates, final price, pickup details, and booking terms at checkout.
+            </span>
+          </a>
+        )}
       </div>
     </aside>
   );
