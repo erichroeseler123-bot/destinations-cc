@@ -151,7 +151,7 @@ export default function HelicopterDispatchBoard({
             <div style={{ display: "flex", alignItems: "center", gap: 7 }}>
               <span style={{ color: "var(--accent)", fontWeight: 800 }}>✓</span>
               <span>
-                <strong>Booking choices:</strong> Direct operator pages &amp; Viator partner links
+                <strong>Booking choices:</strong> Direct operator pages &amp; tracked FareHarbor and Viator partner links
               </span>
             </div>
             <div style={{ display: "flex", alignItems: "center", gap: 7 }}>
