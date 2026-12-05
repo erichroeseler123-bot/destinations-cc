@@ -16,6 +16,11 @@
 export const WARD_COVE_PILOT_OVERRIDE_SCHEMA_VERSION =
   "dcc.ward-cove.pilot-overrides.v1.3" as const;
 
+export const WARD_COVE_SLICE_MATERIAL_CHANGE_DATE = "2026-12-05" as const;
+
+export const WARD_COVE_PUBLICATION_EVIDENCE_SNAPSHOT_ID =
+  "evidence:port:ketchikan:ward-cove-v1.3:2026-12-05" as const;
+
 export type WardCovePickupOrDropoffZone =
   | "WARD_COVE_WELCOME_CENTER"
   | "DOWNTOWN_BERTH_4_SHUTTLE_DROP"

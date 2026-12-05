@@ -20,6 +20,8 @@ import { getAllTravelReferenceNodes } from "@/lib/dcc/travelReferenceCore";
 import { DISCOVERABLE_LOCATIONS, isIndexableCoordinate } from "@/lib/dcc/locationDiscovery";
 import { getPublishedDecisionGuide } from "@/src/data/published-decision-guides";
 import { getDecisionCategory } from "@/src/data/decision-taxonomy";
+import { buildRobotsTxt } from "@/app/robots.txt/handler";
+import { generateMetadata as generatePortMetadata } from "@/app/ports/[slug]/page";
 
 test("governed document paths emit index-follow only when indexable", () => {
   for (const pathname of ["/", "/about", "/developers", ...INDEXABLE_SURFACE_PATHS.slice(0, 3)]) {
@@ -252,5 +254,92 @@ test("all 15 internal canary routes are protected by 401 access control in proxy
     const res = await proxy(req);
     assert.equal(res.status, 401, `Unauthenticated request to ${route} must return 401`);
     assert.equal(res.headers.get("x-robots-tag"), "noindex, nofollow");
+  }
+});
+
+test("/ports/ketchikan is route-published as apex indexable and in sitemap once while comparable unpublished ports stay noindex", async () => {
+  const ketchikanEntry = getPublicationManifestEntry("/ports/ketchikan");
+  assert.ok(ketchikanEntry, "/ports/ketchikan must exist in PUBLICATION_MANIFEST");
+  assert.equal(ketchikanEntry.acceptanceState, "public_indexable");
+  assert.equal(ketchikanEntry.indexingState, "index_follow");
+  assert.equal(ketchikanEntry.robotsTag, "index, follow");
+  assert.equal(ketchikanEntry.includeInSitemap, true);
+  assert.equal(ketchikanEntry.canonicalUrl, "https://destinationcommandcenter.com/ports/ketchikan");
+  assert.equal(ketchikanEntry.materialChangeDate, "2026-12-05");
+  assert.equal(isIndexableSurfacePath("/ports/ketchikan"), true);
+  assert.equal(getGovernedRobotsTag("/ports/ketchikan"), "index, follow");
+
+  // Page metadata on apex DCC /ports/ketchikan
+  const ketchikanMeta = await generatePortMetadata({
+    params: Promise.resolve({ slug: "ketchikan" }),
+  });
+  assert.deepEqual(ketchikanMeta.robots, { index: true, follow: true });
+  assert.equal(
+    ketchikanMeta.alternates?.canonical,
+    "https://destinationcommandcenter.com/ports/ketchikan",
+  );
+
+  // Proxy response header on apex host vs 308 canonical consolidation on www host
+  const apexRes = await proxy(
+    new NextRequest("https://destinationcommandcenter.com/ports/ketchikan"),
+  );
+  assert.equal(apexRes.status, 200);
+  assert.equal(apexRes.headers.get("x-robots-tag"), "index, follow");
+
+  const wwwRes = await proxy(
+    new NextRequest(
+      "https://www.destinationcommandcenter.com/ports/ketchikan?ship=norwegian-encore",
+    ),
+  );
+  assert.equal(wwwRes.status, 308);
+  assert.equal(
+    wwwRes.headers.get("location"),
+    "https://destinationcommandcenter.com/ports/ketchikan?ship=norwegian-encore",
+  );
+
+  // Sitemap contains https://destinationcommandcenter.com/ports/ketchikan exactly once with deterministic lastmod
+  const sitemapPaths = listDccSitemapPaths();
+  assert.equal(sitemapPaths.filter((p) => p === "/ports/ketchikan").length, 1);
+  const sitemapXml = buildDccSitemapXml();
+  const ketchikanLocMatches = [
+    ...sitemapXml.matchAll(
+      /<url><loc>(https:\/\/destinationcommandcenter\.com\/ports\/ketchikan)<\/loc><lastmod>([^<]+)<\/lastmod><\/url>/g,
+    ),
+  ];
+  assert.equal(ketchikanLocMatches.length, 1);
+  assert.equal(ketchikanLocMatches[0][2], "2026-12-05");
+
+  // robots.txt allows crawling /ports/ketchikan and references canonical apex sitemap on both hosts
+  for (const host of ["destinationcommandcenter.com", "www.destinationcommandcenter.com"]) {
+    const robotsTxt = buildRobotsTxt(host);
+    assert.ok(robotsTxt.includes("Allow: /\n"));
+    assert.doesNotMatch(robotsTxt, /Disallow:\s*\/ports\b/i);
+    assert.ok(robotsTxt.includes("Sitemap: https://destinationcommandcenter.com/sitemap.xml"));
+  }
+
+  // Comparable unpublished Alaska and Caribbean ports remain noindex, nofollow and excluded from sitemap
+  for (const unpublishedSlug of ["skagway", "sitka", "seattle", "st-thomas"]) {
+    const unpublishedPath = `/ports/${unpublishedSlug}`;
+    assert.equal(isIndexableSurfacePath(unpublishedPath), false, `${unpublishedPath} must not be indexable`);
+    assert.equal(getGovernedRobotsTag(unpublishedPath), "noindex, nofollow");
+    assert.equal(sitemapPaths.includes(unpublishedPath), false);
+    assert.equal(
+      sitemapXml.includes(`https://destinationcommandcenter.com${unpublishedPath}</loc>`),
+      false,
+    );
+
+    const unpublishedProxyRes = await proxy(
+      new NextRequest(`https://destinationcommandcenter.com${unpublishedPath}`),
+    );
+    assert.equal(unpublishedProxyRes.headers.get("x-robots-tag"), "noindex, nofollow");
+
+    const unpublishedMeta = await generatePortMetadata({
+      params: Promise.resolve({ slug: unpublishedSlug }),
+    });
+    assert.deepEqual(
+      unpublishedMeta.robots,
+      { index: false, follow: false },
+      `${unpublishedPath} metadata must remain noindex, nofollow`,
+    );
   }
 });

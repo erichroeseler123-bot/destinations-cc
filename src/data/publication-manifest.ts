@@ -21,6 +21,10 @@ import {
   type TravelReferenceNode,
 } from "@/lib/dcc/travelReferenceCore";
 import { DCC_PRODUCT_SCOPE } from "@/lib/dcc/productScope";
+import {
+  WARD_COVE_PUBLICATION_EVIDENCE_SNAPSHOT_ID,
+  WARD_COVE_SLICE_MATERIAL_CHANGE_DATE,
+} from "@/lib/dcc/alaska/wardCovePilotOverrides.v1_3";
 
 export const PUBLICATION_POLICY_VERSION = "dcc-publication-policy.v1" as const;
 export const PUBLICATION_COMPILER_VERSION = "dcc-publication-compiler.v1.1.0" as const;
@@ -646,6 +650,16 @@ function compilePublicationManifest(): readonly PublicationManifestRecord[] {
       blockingReasonCodes: [],
       evidenceSnapshotId: "evidence:port:reykjavik:d905:2026-11-07",
       materialChangeDate: "2026-11-07",
+    }),
+  );
+
+  register(
+    createRecord({
+      route: "/ports/ketchikan",
+      acceptanceState: "public_indexable",
+      blockingReasonCodes: [],
+      evidenceSnapshotId: WARD_COVE_PUBLICATION_EVIDENCE_SNAPSHOT_ID,
+      materialChangeDate: WARD_COVE_SLICE_MATERIAL_CHANGE_DATE,
     }),
   );
 
