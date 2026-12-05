@@ -37,6 +37,11 @@ import { buildCatalogTourDirectHandoff } from "@/lib/dcc/catalog/matcher";
 import { getPublishedTravelReferenceNodeById } from "@/lib/dcc/travelReference";
 import { getPublicationManifestEntry } from "@/src/data/publication-manifest";
 import PortDayExcursionCatalogSection from "@/app/components/dcc/PortDayExcursionCatalogSection";
+import WardCoveTourFitSection from "@/app/components/dcc/WardCoveTourFitSection";
+import {
+  getKetchikanSailingPresets,
+  getWardCovePageInventorySlices,
+} from "@/lib/dcc/alaska/wardCoveTourFit";
 import {
   resolveCruisePortExcursionProfile,
   queryPortDayExcursionCatalog,
@@ -532,6 +537,14 @@ export async function renderPortPage(
             </div>
           </div>
         </section>
+      ) : null}
+      {port.slug === "ketchikan" ? (
+        <WardCoveTourFitSection
+          inventorySlices={getWardCovePageInventorySlices()}
+          sailingPresets={getKetchikanSailingPresets()}
+          initialShipArrival={query.shipArrival}
+          initialAllAboard={query.allAboard}
+        />
       ) : null}
       {excursionProfile ? (
         <div className="max-w-6xl mx-auto px-6 pt-6">
