@@ -23,6 +23,7 @@ interface ViatorFeaturedToursProps {
   subhead?: string;
   className?: string;
   showHeader?: boolean;
+  excludeProductCodes?: string[];
 }
 
 const FILTER_TABS: Array<{ label: string; value: "all" | "glacier_landing" | "dog_sledding" | "ice_trek" }> = [
@@ -39,6 +40,7 @@ export default function ViatorFeaturedTours({
   subhead = "Compare glacier flights and dog sledding camps. Confirm dates, party size, current prices, and terms on the selected booking page.",
   className = "",
   showHeader = true,
+  excludeProductCodes = [],
 }: ViatorFeaturedToursProps) {
   const [selectedTab, setSelectedTab] = useState<"all" | "glacier_landing" | "dog_sledding" | "ice_trek">("all");
   const [dateFilter, setDateFilter] = useState<string>(initialDate || "");
@@ -79,6 +81,13 @@ export default function ViatorFeaturedTours({
       passengerCount,
       tourType: selectedTab,
     });
+
+  const visibleProducts = products.filter((product) => {
+    const codes = [product.productCode, product.viatorProductCode || ""].map((code) =>
+      code.trim().toUpperCase(),
+    );
+    return !excludeProductCodes.some((code) => codes.includes(code.trim().toUpperCase()));
+  });
 
   const handleOpenReviews = async (product: ViatorJuneauProduct) => {
     setActiveReviewProduct(product);
@@ -485,7 +494,7 @@ export default function ViatorFeaturedTours({
             gap: 24,
           }}
         >
-          {products.map((product) => (
+          {visibleProducts.map((product) => (
             <TourCard
               key={product.id}
               product={product}
@@ -498,7 +507,7 @@ export default function ViatorFeaturedTours({
       )}
 
       {/* Off-Season / Seasonally Unavailable Notice with Priority Waitlist CTA */}
-      {isSettled && products.length === 0 && (
+      {isSettled && visibleProducts.length === 0 && (
         <div
           style={{
             background: "linear-gradient(180deg, rgba(8, 28, 42, 0.95) 0%, rgba(5, 18, 28, 0.98) 100%)",
