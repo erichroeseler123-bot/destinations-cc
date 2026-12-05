@@ -79,14 +79,15 @@ export default async function HomePage({
     callerClientId: "ssr:juneauflightdeck.com",
   });
 
-  const coastalViatorHref = buildPortfolioHandoffUrl({
+  const coastalFareHarborHref = buildPortfolioHandoffUrl({
     originatingSite: "juneauflightdeck.com",
-    provider: "viator",
-    providerAccount: "P00058396",
-    productCode: "6251SHOREXICEWALK",
+    provider: "fareharbor",
+    providerAccount: "aktourcenter",
+    productCode: "413056",
     destinationUrl:
-      "https://www.viator.com/tours/Juneau/Juneau-Shore-Excursion-Helicopter-Tour-and-Guided-Icefield-Walk/d941-6251SHOREXICEWALK?pid=P00058396&mcid=42383&medium=api",
-    campaign: "jfd-home-coastal-viator",
+      "https://fareharbor.com/embeds/book/coastalhelicopters/items/413056/calendar/?asn=aktourcenter&asn-ref=jfd-home-coastal-icefield&full-items=yes",
+    campaign: "jfd-home-coastal-fhdn",
+    sourcePage: "/",
     contextId: carriedContext.contextId,
     evaluationRunId: assurance.evaluationRunId,
     receiptId: assurance.receiptId,
@@ -162,15 +163,15 @@ export default async function HomePage({
       priceSub:
         "as of Nov 18, 2026 (1–259 lbs) · $609 (260–299 lbs), $918 (300+ lbs, 2 seats) + CBJ sales tax & fees",
       scheduleFit: "✓ Fits 5.5+ hr Juneau port windows (plan 2+ hr return buffer before all-aboard)",
-      checkoutProcessor: "Partner Checkout via Viator (Worry-Free Shore Excursion §20)",
+      checkoutProcessor: "Coastal FareHarbor checkout (tracked affiliate referral)",
       weatherRule:
-        "100% weather refund if clouds or winds cancel flight; 24h cancel on Viator (7+ days direct).",
+        "100% refund if Coastal cancels for weather; confirm current cancellation terms and live availability in Coastal’s checkout.",
       imageSrc: "/images/tours/coastal-icefield-landing.jpg",
       imageAlt: "Herbert Glacier blue icefall and Coast Mountains in the Juneau Icefield, Alaska",
       imagePosition: "50% 48%",
       photoCredit: "Photo: Gillfoto / Wikimedia Commons (CC BY-SA 4.0)",
-      ctaLabel: "Check partner calendar →",
-      ctaHref: coastalViatorHref,
+      ctaLabel: "Check Coastal availability →",
+      ctaHref: coastalFareHarborHref,
       lfseOperatorHref: LFSE_CANONICAL_LINKS.coastal,
       isExternal: true,
     },
