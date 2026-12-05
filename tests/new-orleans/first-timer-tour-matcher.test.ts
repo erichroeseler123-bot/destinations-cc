@@ -78,6 +78,7 @@ test("First-Timer Tour Matcher search presentation, tour truth, affiliate links,
           getExpectedFareHarborAsn(tour.fareHarbor.shortname, "aktourcenter"),
         );
         assert.equal(u.searchParams.get("full-items"), "yes");
+        assert.ok(u.searchParams.get("ref"), `${tour.slug} must preserve FareHarbor ref parameter`);
         if (tour.fareHarbor.shortname === "neworleanssteamboatcompany") {
           assert.equal(u.searchParams.get("ref"), "WelcomeToNewOrleansTours");
         }

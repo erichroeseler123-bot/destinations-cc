@@ -31,6 +31,7 @@ export interface FareHarborBookingButtonProps {
   fullItems?: string;
   placement?: string;
   className?: string;
+  dataAttributes?: Record<string, string | undefined>;
   onBookingClick?: () => void;
   children: React.ReactNode;
 }
@@ -48,6 +49,7 @@ export default function FareHarborBookingButton({
   fullItems,
   placement,
   className = "",
+  dataAttributes,
   onBookingClick,
   children,
 }: FareHarborBookingButtonProps) {
@@ -203,6 +205,7 @@ export default function FareHarborBookingButton({
       data-fareharbor-item={itemId ? String(itemId) : undefined}
       data-fareharbor-asn={effectiveAsn}
       data-fareharbor-ref={String(effectiveRefCode)}
+      {...dataAttributes}
       className={className}
     >
       {children}

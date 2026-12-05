@@ -98,8 +98,8 @@ export default async function FirstTimeNewOrleansToursPage(
 
   return (
     <div
-      data-wno-surface="intent-dark"
-      className="min-h-screen bg-[var(--nola-bg-charcoal,#12110e)] text-[#fdfbf7]"
+      data-wno-surface="directory-warm"
+      className="min-h-screen bg-[#faf6ee] text-[#1e1915]"
     >
       <script
         type="application/ld+json"
@@ -107,25 +107,16 @@ export default async function FirstTimeNewOrleansToursPage(
       />
       <WnoBreadcrumbs items={BREADCRUMBS} />
 
-      {/* Compact Hero keeping the 3-question matcher near the top on mobile & desktop */}
-      <section className="relative isolate overflow-hidden border-b border-[var(--nola-border,#2c261d)]">
-        <img
-          src="/images/portfolio/royal-street-balconies.webp"
-          alt="Sunlit wrought-iron balconies along Royal Street in the New Orleans French Quarter"
-          width={1440}
-          height={900}
-          className="absolute inset-0 -z-20 h-full w-full object-cover opacity-25"
-        />
-        <div className="absolute inset-0 -z-10 bg-gradient-to-b from-[#0b0a09]/75 via-[#0b0a09]/90 to-[#12110e]" />
-
-        <div className="mx-auto max-w-6xl px-4 pb-6 pt-6 sm:px-6 sm:pb-8 sm:pt-10">
-          <p className="text-[11px] font-bold uppercase tracking-[0.24em] text-[var(--nola-gold,#d4af37)]">
+      {/* Compact Deep Cypress Hero keeping the 3-question matcher near the top on mobile & desktop */}
+      <section className="wno-dir-hero relative isolate overflow-hidden">
+        <div className="mx-auto max-w-6xl px-4 pb-7 pt-6 sm:px-6 sm:pb-9 sm:pt-10">
+          <p className="text-[11px] font-bold uppercase tracking-[0.24em] !text-[#e4c17a]">
             First Trip to New Orleans · Pickup &amp; Schedule Matcher
           </p>
-          <h1 className="mt-3 max-w-4xl font-serif text-3xl font-bold leading-tight text-[#fdfbf7] sm:text-5xl">
+          <h1 className="mt-3 max-w-4xl font-serif text-3xl font-bold leading-tight !text-[#faf6ee] sm:text-5xl">
             {FIRST_TIMER_MATCHER_H1}
           </h1>
-          <p className="mt-4 max-w-3xl text-base leading-relaxed text-[#e5ded2] sm:text-lg">
+          <p className="mt-4 max-w-3xl text-base leading-relaxed !text-[#efe7d8] sm:text-lg">
             {FIRST_TIMER_MATCHER_LEAD}
           </p>
         </div>
@@ -138,24 +129,24 @@ export default async function FirstTimeNewOrleansToursPage(
       />
 
       {/* First-Timer FAQ */}
-      <section className="border-y border-[var(--nola-border,#2c261d)] bg-[var(--nola-surface-subtle,#171511)] px-4 py-12 sm:px-6 sm:py-14">
+      <section className="border-y border-[#1e1915]/12 bg-[#f4ecde] px-4 py-12 sm:px-6 sm:py-14">
         <div className="mx-auto max-w-6xl">
-          <p className="text-xs font-bold uppercase tracking-[0.2em] text-[var(--nola-gold,#d4af37)]">
+          <p className="text-xs font-bold uppercase tracking-[0.2em] text-[#8a6220]">
             Pickup &amp; Timing Basics
           </p>
-          <h2 className="mt-2 font-serif text-2xl sm:text-3xl text-[#fdfbf7]">
+          <h2 className="mt-2 font-serif text-2xl sm:text-3xl text-[#163828]">
             Questions First-Time Visitors Ask Before Booking
           </h2>
           <div className="mt-6 grid gap-5 md:grid-cols-2">
             {FIRST_TIMER_FAQS.map((item) => (
               <article
                 key={item.question}
-                className="border border-[var(--nola-border,#2c261d)] bg-[var(--nola-bg-charcoal,#12110e)] p-5"
+                className="wno-dir-card rounded-2xl border border-[#1e1915]/12 bg-[#fffdf9] p-5"
               >
-                <h3 className="font-serif text-lg font-semibold text-[#fdfbf7]">
+                <h3 className="font-serif text-lg font-bold text-[#163828]">
                   {item.question}
                 </h3>
-                <p className="mt-2.5 text-sm leading-relaxed text-[#dcd5ca]">
+                <p className="mt-2.5 text-sm leading-relaxed text-[#4a4138]">
                   {item.answer}
                 </p>
               </article>
@@ -166,53 +157,53 @@ export default async function FirstTimeNewOrleansToursPage(
 
       {/* Internal Guide Navigation */}
       <section className="mx-auto max-w-6xl px-4 py-12 sm:px-6">
-        <h2 className="font-serif text-2xl text-[#fdfbf7]">Keep Planning Your Trip</h2>
+        <h2 className="font-serif text-2xl text-[#163828]">Keep Planning Your Trip</h2>
         <div className="mt-4 flex flex-wrap gap-3">
           <Link
             href="/guides/one-day-in-new-orleans-tours"
-            className="border border-[#d4af37]/40 px-4 py-2 text-sm text-[#fdfbf7] hover:border-[#d4af37] transition"
+            className="rounded-full border border-[#1e1915]/20 bg-[#fffdf9] px-4 py-2 text-sm font-medium text-[#1e1915] hover:border-[#163828] transition"
           >
             One-day itinerary guide
           </Link>
           <Link
             href="/guides/4-hours-in-new-orleans"
-            className="border border-[#d4af37]/40 px-4 py-2 text-sm text-[#fdfbf7] hover:border-[#d4af37] transition"
+            className="rounded-full border border-[#1e1915]/20 bg-[#fffdf9] px-4 py-2 text-sm font-medium text-[#1e1915] hover:border-[#163828] transition"
           >
             Tours for a 4-hour window
           </Link>
           <Link
             href="/guides/new-orleans-swamp-tour-without-a-car"
-            className="border border-[#d4af37]/40 px-4 py-2 text-sm text-[#fdfbf7] hover:border-[#d4af37] transition"
+            className="rounded-full border border-[#1e1915]/20 bg-[#fffdf9] px-4 py-2 text-sm font-medium text-[#1e1915] hover:border-[#163828] transition"
           >
             Swamp tours without a car
           </Link>
           <Link
             href="/guides/things-to-do-in-new-orleans-today"
-            className="border border-[#d4af37]/40 px-4 py-2 text-sm text-[#fdfbf7] hover:border-[#d4af37] transition"
+            className="rounded-full border border-[#1e1915]/20 bg-[#fffdf9] px-4 py-2 text-sm font-medium text-[#1e1915] hover:border-[#163828] transition"
           >
             Things to do today
           </Link>
           <Link
             href="/guides/tonight"
-            className="border border-[#d4af37]/40 px-4 py-2 text-sm text-[#fdfbf7] hover:border-[#d4af37] transition"
+            className="rounded-full border border-[#1e1915]/20 bg-[#fffdf9] px-4 py-2 text-sm font-medium text-[#1e1915] hover:border-[#163828] transition"
           >
             What to do tonight
           </Link>
           <Link
             href="/tours"
-            className="border border-[#d4af37]/40 px-4 py-2 text-sm text-[#fdfbf7] hover:border-[#d4af37] transition"
+            className="rounded-full border border-[#1e1915]/20 bg-[#fffdf9] px-4 py-2 text-sm font-medium text-[#1e1915] hover:border-[#163828] transition"
           >
             Full New Orleans tour catalog
           </Link>
           <Link
             href="/compare"
-            className="border border-[#d4af37]/40 px-4 py-2 text-sm text-[#fdfbf7] hover:border-[#d4af37] transition"
+            className="rounded-full border border-[#1e1915]/20 bg-[#fffdf9] px-4 py-2 text-sm font-medium text-[#1e1915] hover:border-[#163828] transition"
           >
             All tour comparisons
           </Link>
           <Link
             href="/help-me-choose"
-            className="bg-[#d4af37] px-4 py-2 text-sm font-bold text-[#14120f] hover:bg-[#ffe494] transition"
+            className="wno-dir-primary-btn rounded-full bg-[#163828] px-4 py-2 text-sm font-bold text-[#faf6ee] hover:bg-[#6b2737] transition"
           >
             Help Me Choose
           </Link>
