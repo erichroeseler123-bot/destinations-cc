@@ -15,7 +15,12 @@ import {
   evaluateReturnBuffer,
   RETURN_BUFFER_VERDICT_LABELS,
 } from "../../lib/dcc/cruise/returnBufferVerdict";
-import { SCHEDULED_CRUISE_PORT_CALLS } from "../../lib/dcc/cruisePortExcursionCatalogEngine";
+import {
+  SCHEDULED_CRUISE_PORT_CALLS,
+  resolveCruisePortExcursionProfile,
+  resolveScheduledPortCall,
+} from "../../lib/dcc/cruisePortExcursionCatalogEngine";
+import { evaluateUnifiedJuneauTripRecheckSync } from "../../lib/dcc/sharedTripRecheck";
 
 const SRC = { url: "https://example-line.test/daily-program", kind: "cruise_line_daily_program" as const, checkedAt: "2026-11-23" };
 const ITIN = { url: "https://example-line.test/itinerary", kind: "cruise_line_itinerary" as const, checkedAt: "2026-11-23" };
@@ -254,4 +259,63 @@ test("scope helper separates past and upcoming rows without removing any", () =>
   assert.equal(parsePortClockScope("UPCOMING"), "upcoming");
   assert.equal(parsePortClockScope("bogus"), "all");
   assert.equal(parsePortClockScope(null), "all");
+});
+
+test("port-window resolvers keep shipDeparture visible and never silently derive all-aboard from departure", () => {
+  const juneauProfile = resolveCruisePortExcursionProfile("juneau");
+  assert.ok(juneauProfile);
+
+  // When allAboard is omitted/unconfirmed, shipDeparture=22:00 is still surfaced without inventing a 21:30 all-aboard
+  const omittedAllAboard = resolveScheduledPortCall({
+    portSlug: "juneau",
+    sailingDate: "2027-04-26",
+    embarkationDate: "2027-04-24",
+    stopId: "stop:juneau:2027-04-26",
+    shipSlug: "koningsdam",
+    sailingId: "sailing:hal:koningsdam:2027-04-24",
+    shipArrivalTime: "13:30",
+    shipAllAboardTime: null,
+    shipDepartureTime: "22:00",
+    profile: juneauProfile,
+    scheduledPortCallsOverride: [
+      {
+        sailingId: "koningsdam-2027-04-24",
+        sailingAliases: ["sailing:hal:koningsdam:2027-04-24"],
+        stopId: "stop:juneau:2027-04-26",
+        shipSlug: "koningsdam",
+        shipName: "Koningsdam",
+        portSlug: "juneau",
+        sailingDate: "2027-04-26",
+        arrivalTime: "13:30",
+        allAboardTime: "",
+        departureTime: "22:00",
+        allAboardPublished: false,
+      },
+    ],
+  });
+  assert.equal(omittedAllAboard.shipArrivalTime, "13:30");
+  assert.equal(omittedAllAboard.shipDepartureTime, "22:00");
+  assert.equal(omittedAllAboard.departureTimeSource, "scheduled_port_call");
+  assert.equal(omittedAllAboard.allAboardTimeSource, "port_estimate");
+  assert.equal(omittedAllAboard.allAboardToShipDepartureMinutes, null);
+  assert.equal(omittedAllAboard.embarkationDate, "2027-04-24");
+  assert.equal(omittedAllAboard.sailingDate, "2027-04-26");
+  assert.equal(omittedAllAboard.stopId, "stop:juneau:2027-04-26");
+
+  const recheckUnconfirmed = evaluateUnifiedJuneauTripRecheckSync({
+    ship: "Koningsdam",
+    sailingId: "sailing:hal:koningsdam:2027-04-24",
+    stopId: "stop:juneau:2027-04-26",
+    embarkationDate: "2027-04-24",
+    date: "2027-04-26",
+    arrivalTime: "13:30",
+    departureTime: "22:00",
+    allAboardTime: "",
+    allAboardSource: "unconfirmed",
+  });
+  assert.equal(recheckUnconfirmed.input.ship, "Koningsdam");
+  assert.equal(recheckUnconfirmed.input.departureTime, "22:00");
+  assert.equal(recheckUnconfirmed.input.allAboardConfirmed, false);
+  assert.equal(recheckUnconfirmed.recheckCard.sailingSummary?.allAboardTime, null);
+  assert.equal(recheckUnconfirmed.recheckCard.sailingSummary?.departureTime, "22:00");
 });

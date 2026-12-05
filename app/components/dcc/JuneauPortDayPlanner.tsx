@@ -16,7 +16,11 @@ import {
   type JuneauPortDayScenarioInput,
   type JuneauWeatherInputState,
 } from "@/lib/dcc/juneauPortDayEngine";
-import { evaluateUnifiedJuneauTripRecheckSync } from "@/lib/dcc/sharedTripRecheck";
+import {
+  evaluateUnifiedJuneauTripRecheckSync,
+  resolveCruisePromenadeSailingContext,
+  type CruisePromenadeAllAboardSource,
+} from "@/lib/dcc/sharedTripRecheck";
 import SharedTripRecheckCard from "@/app/components/dcc/SharedTripRecheckCard";
 
 interface JuneauPortDayPlannerProps {
@@ -76,40 +80,220 @@ const BASIS_BADGE_MAP: Record<
   },
 };
 
+interface InitialJuneauPlannerContextState {
+  scenarioInput: JuneauPortDayScenarioInput;
+  activeShipName: string;
+  sailingId: string | null;
+  stopId: string | null;
+  embarkationDate: string | null;
+  shipDeparture: string;
+  hasExplicitAllAboard: boolean;
+  allAboardSource: CruisePromenadeAllAboardSource | null;
+}
+
+function readPlannerParam(
+  raw: URLSearchParams | Record<string, string | string[] | undefined> | undefined,
+  key: string,
+): string | undefined {
+  if (!raw) return undefined;
+  if (raw instanceof URLSearchParams) {
+    return raw.get(key) ?? undefined;
+  }
+  const value = raw[key];
+  return Array.isArray(value) ? value[0] : value;
+}
+
+function extractJuneauPlannerState(
+  raw?: URLSearchParams | Record<string, string | string[] | undefined>,
+): InitialJuneauPlannerContextState {
+  if (!raw || readPlannerParam(raw, "cp_context_blocked") === "1") {
+    return {
+      scenarioInput: DEFAULT_JUNEAU_SCENARIO_INPUT,
+      activeShipName: "",
+      sailingId: null,
+      stopId: null,
+      embarkationDate: null,
+      shipDeparture: "",
+      hasExplicitAllAboard: true,
+      allAboardSource: null,
+    };
+  }
+
+  const base = parseJuneauScenarioFromSearchParams(raw);
+  const shipArrival =
+    readPlannerParam(raw, "shipArrival")?.trim() ||
+    readPlannerParam(raw, "arrive")?.trim() ||
+    base.shipArrivalTime ||
+    "08:00";
+  const travelDate =
+    readPlannerParam(raw, "port_date")?.trim() ||
+    readPlannerParam(raw, "date")?.trim() ||
+    base.travelDate ||
+    null;
+  const parsedMonth =
+    travelDate && /^\d{4}-\d{2}-\d{2}$/.test(travelDate)
+      ? Number(travelDate.slice(5, 7))
+      : base.travelMonth;
+  const isValidatedCp = readPlannerParam(raw, "cp_validated") === "1";
+  const rawAllAboard = readPlannerParam(raw, "allAboard")?.trim() || "";
+  const hasExplicitAllAboard = isValidatedCp ? Boolean(rawAllAboard) : true;
+  const arrHour = Number(shipArrival.split(":")[0] || "8");
+  const fallbackMathAllAboard = arrHour >= 16 ? "23:30" : "16:30";
+  const scenarioAllAboard = hasExplicitAllAboard
+    ? rawAllAboard || base.allAboardTime || "16:30"
+    : fallbackMathAllAboard;
+
+  const rawSourceTag = readPlannerParam(raw, "allAboardSource")?.trim() || "";
+  const allAboardSource: CruisePromenadeAllAboardSource | null =
+    rawSourceTag === "published_sailing_record" ||
+    rawSourceTag === "modeled_planning_unverified" ||
+    rawSourceTag === "handoff_planning_unverified" ||
+    rawSourceTag === "unconfirmed"
+      ? rawSourceTag
+      : rawSourceTag === "modeled"
+        ? "modeled_planning_unverified"
+        : !hasExplicitAllAboard
+          ? "unconfirmed"
+          : null;
+
+  return {
+    scenarioInput: {
+      ...base,
+      shipArrivalTime: shipArrival,
+      allAboardTime: scenarioAllAboard,
+      travelDate,
+      travelMonth:
+        typeof parsedMonth === "number" && parsedMonth >= 1 && parsedMonth <= 12
+          ? parsedMonth
+          : base.travelMonth,
+    },
+    activeShipName: readPlannerParam(raw, "ship")?.trim() || "",
+    sailingId: readPlannerParam(raw, "sailing")?.trim() || null,
+    stopId: readPlannerParam(raw, "stop_id")?.trim() || null,
+    embarkationDate: readPlannerParam(raw, "sailing_date")?.trim() || null,
+    shipDeparture: readPlannerParam(raw, "shipDeparture")?.trim() || "",
+    hasExplicitAllAboard,
+    allAboardSource,
+  };
+}
+
 export default function JuneauPortDayPlanner({
   node,
   evidenceCount,
   initialSearchParams,
 }: JuneauPortDayPlannerProps) {
-  const [input, setInput] = useState<JuneauPortDayScenarioInput>(() =>
-    initialSearchParams
-      ? parseJuneauScenarioFromSearchParams(initialSearchParams)
-      : DEFAULT_JUNEAU_SCENARIO_INPUT
+  const initialState = useMemo(
+    () => extractJuneauPlannerState(initialSearchParams),
+    [initialSearchParams],
   );
+  const [input, setInput] = useState<JuneauPortDayScenarioInput>(
+    () => initialState.scenarioInput,
+  );
+  const [activeShipName, setActiveShipName] = useState<string>(
+    () => initialState.activeShipName,
+  );
+  const [sailingId, setSailingId] = useState<string | null>(
+    () => initialState.sailingId,
+  );
+  const [stopId, setStopId] = useState<string | null>(
+    () => initialState.stopId,
+  );
+  const [embarkationDate, setEmbarkationDate] = useState<string | null>(
+    () => initialState.embarkationDate,
+  );
+  const [shipDeparture, setShipDeparture] = useState<string>(
+    () => initialState.shipDeparture,
+  );
+  const [hasExplicitAllAboard, setHasExplicitAllAboard] = useState<boolean>(
+    () => initialState.hasExplicitAllAboard,
+  );
+  const [allAboardSource, setAllAboardSource] =
+    useState<CruisePromenadeAllAboardSource | null>(
+      () => initialState.allAboardSource,
+    );
   const [showAdvancedAssumptions, setShowAdvancedAssumptions] = useState(false);
   const [copiedShareUrl, setCopiedShareUrl] = useState(false);
   const [expandedAuditOptionIds, setExpandedAuditOptionIds] = useState<Record<string, boolean>>({});
   const [expandedBookingOptionIds, setExpandedBookingOptionIds] = useState<Record<string, boolean>>({});
 
-  // Sync from browser URL query params on mount so shared links re-evaluate against current evidence
+  // Sync from browser URL query params on mount while honoring server-validated CP sailing context
   useEffect(() => {
     if (typeof window === "undefined") return;
-    if (window.location.search && window.location.search.length > 1) {
-      const parsed = parseJuneauScenarioFromSearchParams(
-        new URLSearchParams(window.location.search)
-      );
-      setInput(parsed);
-      if (
-        parsed.mobilityLevel !== DEFAULT_JUNEAU_SCENARIO_INPUT.mobilityLevel ||
-        parsed.weatherCondition !== DEFAULT_JUNEAU_SCENARIO_INPUT.weatherCondition ||
-        parsed.returnBufferMinutes !== DEFAULT_JUNEAU_SCENARIO_INPUT.returnBufferMinutes ||
-        parsed.budgetMaxPerPersonUsd !== null ||
-        parsed.overnightPortCall === true
-      ) {
-        setShowAdvancedAssumptions(true);
+    if (!window.location.search || window.location.search.length <= 1) return;
+
+    const urlParams = new URLSearchParams(window.location.search);
+    const rawSource = (
+      urlParams.get("source") ||
+      urlParams.get("utm_source") ||
+      urlParams.get("from") ||
+      ""
+    )
+      .trim()
+      .toLowerCase();
+
+    if (rawSource === "cruisepromenade") {
+      if (readPlannerParam(initialSearchParams, "cp_validated") === "1") {
+        return;
       }
+      if (readPlannerParam(initialSearchParams, "cp_context_blocked") === "1") {
+        return;
+      }
+      const cpRes = resolveCruisePromenadeSailingContext(urlParams, {
+        pagePortSlug: "juneau",
+      });
+      if (cpRes.status === "active") {
+        const ctx = cpRes.context;
+        const nextExtracted = extractJuneauPlannerState({
+          cp_validated: "1",
+          source: "cruisepromenade",
+          sailing: ctx.canonicalSailingId,
+          ship: ctx.shipName,
+          sailing_date: ctx.embarkationDate ?? undefined,
+          port_date: ctx.portDate,
+          date: ctx.portDate,
+          stop_id: ctx.stopId,
+          shipArrival: ctx.shipArrivalTime ?? undefined,
+          arrive: ctx.shipArrivalTime ?? undefined,
+          shipDeparture: ctx.shipDepartureTime ?? undefined,
+          allAboard: ctx.allAboardTime ?? undefined,
+          allAboardSource: ctx.allAboardSource,
+          partySize: String(ctx.partySize),
+        });
+        setInput(nextExtracted.scenarioInput);
+        setActiveShipName(nextExtracted.activeShipName);
+        setSailingId(nextExtracted.sailingId);
+        setStopId(nextExtracted.stopId);
+        setEmbarkationDate(nextExtracted.embarkationDate);
+        setShipDeparture(nextExtracted.shipDeparture);
+        setHasExplicitAllAboard(nextExtracted.hasExplicitAllAboard);
+        setAllAboardSource(nextExtracted.allAboardSource);
+      } else {
+        setInput(DEFAULT_JUNEAU_SCENARIO_INPUT);
+        setActiveShipName("");
+        setSailingId(null);
+        setStopId(null);
+        setEmbarkationDate(null);
+        setShipDeparture("");
+        setHasExplicitAllAboard(true);
+        setAllAboardSource(null);
+      }
+      return;
     }
-  }, []);
+
+    const parsed = parseJuneauScenarioFromSearchParams(urlParams);
+    setInput(parsed);
+    const depFromUrl = urlParams.get("shipDeparture")?.trim() || "";
+    if (depFromUrl) setShipDeparture(depFromUrl);
+    if (
+      parsed.mobilityLevel !== DEFAULT_JUNEAU_SCENARIO_INPUT.mobilityLevel ||
+      parsed.weatherCondition !== DEFAULT_JUNEAU_SCENARIO_INPUT.weatherCondition ||
+      parsed.returnBufferMinutes !== DEFAULT_JUNEAU_SCENARIO_INPUT.returnBufferMinutes ||
+      parsed.budgetMaxPerPersonUsd !== null ||
+      parsed.overnightPortCall === true
+    ) {
+      setShowAdvancedAssumptions(true);
+    }
+  }, [initialSearchParams]);
 
   const evaluation = useMemo(
     () => evaluateJuneauPortDayScenario(input, node ? { node } : undefined),
@@ -193,9 +377,15 @@ export default function JuneauPortDayPlanner({
   const unifiedRecheck = useMemo(
     () =>
       evaluateUnifiedJuneauTripRecheckSync({
+        ship: activeShipName,
+        sailingId,
+        stopId,
+        embarkationDate,
         date: norm.travelDate || "2027-07-15",
         arrivalTime: norm.shipArrivalTime,
-        allAboardTime: norm.allAboardTime,
+        departureTime: shipDeparture || null,
+        allAboardTime: hasExplicitAllAboard ? norm.allAboardTime : "",
+        allAboardSource,
         berth: norm.arrivalDock,
         returnBufferMinutes: norm.returnBufferMinutes,
         partySize: norm.partySize,
@@ -203,8 +393,46 @@ export default function JuneauPortDayPlanner({
         simulateNoaaTimeout:
           norm.weatherCondition === "provider_telemetry_unavailable",
       }),
-    [norm]
+    [
+      activeShipName,
+      sailingId,
+      stopId,
+      embarkationDate,
+      norm,
+      shipDeparture,
+      hasExplicitAllAboard,
+      allAboardSource,
+    ]
   );
+
+  const planWithGroupHref = useMemo(() => {
+    const params = new URLSearchParams({
+      port: "juneau-alaska",
+      port_date: norm.travelDate || "2027-07-15",
+      party_size: String(norm.partySize || 2),
+    });
+    if (sailingId) params.set("sailing", sailingId);
+    if (stopId) params.set("stop_id", stopId);
+    if (activeShipName) params.set("ship", activeShipName);
+    if (embarkationDate) params.set("sailing_date", embarkationDate);
+    if (norm.shipArrivalTime) params.set("shipArrival", norm.shipArrivalTime);
+    if (shipDeparture) params.set("shipDeparture", shipDeparture);
+    if (hasExplicitAllAboard && norm.allAboardTime) {
+      params.set("allAboard", norm.allAboardTime);
+    }
+    return `/go/dcc-to-cruise-promenade?${params.toString()}`;
+  }, [
+    norm.travelDate,
+    norm.partySize,
+    norm.shipArrivalTime,
+    norm.allAboardTime,
+    sailingId,
+    stopId,
+    activeShipName,
+    embarkationDate,
+    shipDeparture,
+    hasExplicitAllAboard,
+  ]);
 
   return (
     <section
@@ -237,7 +465,7 @@ export default function JuneauPortDayPlanner({
 
         <div className="flex flex-wrap items-center gap-2">
           <a
-            href={`/go/dcc-to-cruise-promenade?port=juneau-alaska&port_date=${encodeURIComponent(norm.travelDate || "2027-07-15")}&party_size=${encodeURIComponent(String(norm.partySize || 2))}`}
+            href={planWithGroupHref}
             data-testid="juneau-plan-with-my-group-cta"
             className="rounded-xl border border-emerald-400/40 bg-emerald-500/20 px-3.5 py-2 text-xs font-bold text-emerald-200 transition hover:bg-emerald-500/30"
           >
@@ -259,12 +487,65 @@ export default function JuneauPortDayPlanner({
         </div>
       </div>
 
+      {sailingId || activeShipName ? (
+        <div
+          data-testid="juneau-active-cp-sailing-strip"
+          className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-2xl border border-cyan-400/35 bg-cyan-950/35 px-4 py-2.5 text-xs text-cyan-100"
+        >
+          <strong className="uppercase tracking-wider text-cyan-300">
+            Active Sailing Context:
+          </strong>
+          {activeShipName ? (
+            <span>
+              Ship: <strong className="text-white">{activeShipName}</strong>
+            </span>
+          ) : null}
+          {embarkationDate ? (
+            <span>
+              Embarkation: <strong className="text-white">{embarkationDate}</strong>
+            </span>
+          ) : null}
+          {norm.travelDate ? (
+            <span>
+              Port call: <strong className="text-white">{norm.travelDate}</strong>
+            </span>
+          ) : null}
+          {stopId ? (
+            <span>
+              Stop: <strong className="text-white">{stopId}</strong>
+            </span>
+          ) : null}
+          <span>
+            Arrival: <strong className="text-white">{norm.shipArrivalTime}</strong>
+          </span>
+          {shipDeparture ? (
+            <span>
+              Departure: <strong className="text-white">{shipDeparture}</strong>
+            </span>
+          ) : null}
+          <span>
+            All-aboard:{" "}
+            <strong className="text-white">
+              {hasExplicitAllAboard
+                ? `${norm.allAboardTime}${
+                    allAboardSource === "modeled_planning_unverified"
+                      ? " (modeled — confirm onboard)"
+                      : allAboardSource === "handoff_planning_unverified"
+                        ? " (planning — confirm onboard)"
+                        : ""
+                  }`
+                : "Unconfirmed"}
+            </strong>
+          </span>
+        </div>
+      ) : null}
+
       {/* 2. Essential Inputs First */}
-      <div className="mt-5 grid gap-4 rounded-2xl border border-white/10 bg-slate-950/60 p-4 sm:grid-cols-2 lg:grid-cols-5">
+      <div className="mt-5 grid gap-4 rounded-2xl border border-white/10 bg-slate-950/60 p-4 sm:grid-cols-2 lg:grid-cols-6">
         <label className="block">
           <div className="flex items-center justify-between gap-1">
             <span className="text-xs font-semibold uppercase tracking-wider text-slate-200">
-              1. Your Trip Date
+              1. Port-Call Date
             </span>
             {!norm.travelDate && (
               <span className="rounded bg-amber-500/20 px-1.5 py-0.5 text-[10px] font-bold uppercase text-amber-200">
@@ -328,28 +609,58 @@ export default function JuneauPortDayPlanner({
 
         <label className="block">
           <span className="text-xs font-semibold uppercase tracking-wider text-slate-200">
-            3. All-Aboard Time
+            3. Ship Departure
           </span>
           <input
             type="time"
-            aria-label="All-Aboard Deadline"
-            value={norm.allAboardTime}
-            onChange={(e) =>
-              updateScenarioField("allAboardTime", (prev) => ({
-                ...prev,
-                allAboardTime: e.target.value || "16:30",
-              }))
-            }
+            aria-label="Ship Departure Time"
+            data-testid="juneau-planner-ship-departure-input"
+            value={shipDeparture}
+            onChange={(e) => setShipDeparture(e.target.value)}
             className="mt-1.5 w-full rounded-xl border border-white/15 bg-slate-900 px-3 py-2 text-sm font-medium text-white"
           />
           <span className="mt-1 block text-[11px] text-slate-400">
-            Usually 30 min before ship sails
+            {shipDeparture
+              ? `Scheduled sail-away ${shipDeparture}`
+              : "Optional sail-away time"}
           </span>
         </label>
 
         <label className="block">
           <span className="text-xs font-semibold uppercase tracking-wider text-slate-200">
-            4. Cruise Berth / Dock
+            4. All-Aboard Time
+          </span>
+          <input
+            type="time"
+            aria-label="All-Aboard Deadline"
+            value={hasExplicitAllAboard ? norm.allAboardTime : ""}
+            onChange={(e) => {
+              const nextVal = e.target.value.trim();
+              setHasExplicitAllAboard(Boolean(nextVal));
+              setAllAboardSource(nextVal ? "handoff_planning_unverified" : "unconfirmed");
+              if (nextVal) {
+                updateScenarioField("allAboardTime", (prev) => ({
+                  ...prev,
+                  allAboardTime: nextVal,
+                }));
+              }
+            }}
+            className="mt-1.5 w-full rounded-xl border border-white/15 bg-slate-900 px-3 py-2 text-sm font-medium text-white"
+          />
+          <span className="mt-1 block text-[11px] text-slate-400">
+            {!hasExplicitAllAboard
+              ? "Unconfirmed — enter published ship deadline"
+              : allAboardSource === "modeled_planning_unverified"
+                ? "Modeled planning estimate — confirm onboard"
+                : allAboardSource === "handoff_planning_unverified"
+                  ? "Planning estimate — confirm onboard"
+                  : "Usually 30 min before ship sails"}
+          </span>
+        </label>
+
+        <label className="block">
+          <span className="text-xs font-semibold uppercase tracking-wider text-slate-200">
+            5. Cruise Berth / Dock
           </span>
           <select
             aria-label="Cruise Berth or Arrival Mode"
@@ -382,7 +693,7 @@ export default function JuneauPortDayPlanner({
 
         <label className="block">
           <span className="text-xs font-semibold uppercase tracking-wider text-slate-200">
-            5. Activity Preference
+            6. Activity Preference
           </span>
           <select
             aria-label="Trip Goal"

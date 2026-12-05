@@ -44,6 +44,63 @@ export default function SharedTripRecheckCard({
         )}
       </div>
 
+      {card.sailingSummary && (
+        <div
+          data-testid={`${testId}-sailing-summary`}
+          className="flex flex-wrap items-center gap-1.5 rounded-xl border border-cyan-400/20 bg-slate-900/70 px-3 py-2 text-[11px] text-slate-200"
+        >
+          {card.sailingSummary.shipName ? (
+            <span className="rounded-md border border-white/10 bg-slate-950/70 px-2 py-0.5 font-semibold text-white">
+              Ship: {card.sailingSummary.shipName}
+            </span>
+          ) : null}
+          {card.sailingSummary.embarkationDate ? (
+            <span className="rounded-md border border-white/10 bg-slate-950/70 px-2 py-0.5">
+              Embarkation: <strong className="text-cyan-200">{card.sailingSummary.embarkationDate}</strong>
+            </span>
+          ) : null}
+          {card.sailingSummary.portDate ? (
+            <span className="rounded-md border border-white/10 bg-slate-950/70 px-2 py-0.5">
+              Port Call: <strong className="text-white">{card.sailingSummary.portDate}</strong>
+            </span>
+          ) : null}
+          {card.sailingSummary.stopId ? (
+            <span className="rounded-md border border-white/10 bg-slate-950/70 px-2 py-0.5 font-mono text-[10px] text-slate-300">
+              Stop: {card.sailingSummary.stopId}
+            </span>
+          ) : null}
+          {card.sailingSummary.arrivalTime ? (
+            <span className="rounded-md border border-white/10 bg-slate-950/70 px-2 py-0.5">
+              Arrival: <strong className="text-white">{card.sailingSummary.arrivalTime}</strong>
+            </span>
+          ) : null}
+          {card.sailingSummary.departureTime ? (
+            <span className="rounded-md border border-white/10 bg-slate-950/70 px-2 py-0.5">
+              Departure: <strong className="text-white">{card.sailingSummary.departureTime}</strong>
+            </span>
+          ) : null}
+          <span className="rounded-md border border-white/10 bg-slate-950/70 px-2 py-0.5">
+            All-Aboard:{" "}
+            <strong
+              className={
+                card.sailingSummary.allAboardConfirmed && card.sailingSummary.allAboardTime
+                  ? "text-emerald-200"
+                  : "text-amber-200"
+              }
+            >
+              {card.sailingSummary.allAboardConfirmed && card.sailingSummary.allAboardTime
+                ? card.sailingSummary.allAboardSource === "published_sailing_record" ||
+                  card.sailingSummary.allAboardSource === null
+                  ? card.sailingSummary.allAboardTime
+                  : card.sailingSummary.allAboardSource === "modeled_planning_unverified"
+                    ? `${card.sailingSummary.allAboardTime} (modeled)`
+                    : `${card.sailingSummary.allAboardTime} (planning)`
+                : "Unconfirmed"}
+            </strong>
+          </span>
+        </div>
+      )}
+
       <div className="grid gap-3 md:grid-cols-3 text-xs">
         <div className="rounded-xl border border-white/10 bg-black/40 p-3 space-y-1">
           <div className="text-[10px] font-black uppercase tracking-wider text-amber-300">

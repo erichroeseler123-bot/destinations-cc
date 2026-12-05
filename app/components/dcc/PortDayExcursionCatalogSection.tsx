@@ -25,6 +25,9 @@ interface PortDayExcursionCatalogSectionProps {
   initialSailingDate?: string;
   initialShipSlug?: string | null;
   initialSailingId?: string | null;
+  initialStopId?: string | null;
+  initialAllAboardSource?: string | null;
+  cpContextStatus?: "none" | "active" | "ambiguous_stop" | "unavailable";
   initialPartySize?: number;
   initialShip?: string;
   initialCruiseSailingDate?: string;
@@ -54,12 +57,16 @@ export default function PortDayExcursionCatalogSection({
   initialSailingDate,
   initialShipSlug,
   initialSailingId,
+  initialStopId,
+  initialAllAboardSource,
+  cpContextStatus = "none",
   initialPartySize = 2,
   initialShip = "",
   initialCruiseSailingDate = "",
 }: PortDayExcursionCatalogSectionProps) {
   const hasInitialScheduleTimes = Boolean(
-    (initialShipArrivalTime && initialShipAllAboardTime) || initialSailingId,
+    (initialShipArrivalTime && initialShipAllAboardTime) ||
+      (initialSailingId && initialShipAllAboardTime),
   );
   const resolvedDefaultViewMode: PortDayExcursionViewMode =
     initialViewMode ||
@@ -83,10 +90,10 @@ export default function PortDayExcursionCatalogSection({
         ? initialCatalogData.sailingWindow.shipAllAboardTime
         : "")
   );
-  const [shipDeparture] = useState<string | null>(
+  const [shipDeparture, setShipDeparture] = useState<string>(
     initialShipDepartureTime ??
       initialCatalogData?.sailingWindow.shipDepartureTime ??
-      null
+      ""
   );
   const [sailingDate, setSailingDate] = useState<string>(
     initialSailingDate ||
@@ -98,6 +105,12 @@ export default function PortDayExcursionCatalogSection({
   );
   const [sailingId] = useState<string | null>(
     initialSailingId ?? initialCatalogData?.sailingWindow.sailingId ?? null
+  );
+  const [stopId] = useState<string | null>(
+    initialStopId ?? initialCatalogData?.sailingWindow.stopId ?? null
+  );
+  const [allAboardSource, setAllAboardSource] = useState<string | null>(
+    initialAllAboardSource ?? null
   );
   const [partySize, setPartySize] = useState<number>(
     initialCatalogData?.sailingWindow.partySize || initialPartySize
@@ -147,7 +160,10 @@ export default function PortDayExcursionCatalogSection({
         party_size: String(partySize),
         stage: "excursions",
       });
+      if (sailingId?.trim()) params.set("sailing", sailingId.trim());
+      if (stopId?.trim()) params.set("stop_id", stopId.trim());
       if (shipArrival.trim()) params.set("shipArrival", shipArrival.trim());
+      if (shipDeparture.trim()) params.set("shipDeparture", shipDeparture.trim());
       if (allAboard.trim()) params.set("allAboard", allAboard.trim());
       if (ship.trim()) params.set("ship", ship.trim());
       if (cruiseSailingDate.trim()) {
@@ -162,7 +178,10 @@ export default function PortDayExcursionCatalogSection({
       portSlug,
       sailingDate,
       partySize,
+      sailingId,
+      stopId,
       shipArrival,
+      shipDeparture,
       allAboard,
       ship,
       cruiseSailingDate,
@@ -178,6 +197,7 @@ export default function PortDayExcursionCatalogSection({
       nextOffset?: number;
       nextSortBy?: "recommended" | "rating_desc" | "price_asc" | "duration_asc";
       nextShipArrival?: string;
+      nextShipDeparture?: string;
       nextAllAboard?: string;
       nextSailingDate?: string;
       nextPartySize?: number;
@@ -188,6 +208,7 @@ export default function PortDayExcursionCatalogSection({
       setError(null);
       try {
         const nextAllAboardVal = (opts?.nextAllAboard ?? allAboard).trim();
+        const nextShipDepartureVal = (opts?.nextShipDeparture ?? shipDeparture).trim();
         const params = new URLSearchParams({
           port: portSlug,
           viewMode: opts?.nextViewMode ?? viewMode,
@@ -206,14 +227,17 @@ export default function PortDayExcursionCatalogSection({
         const nextCruiseSailDateVal = (
           opts?.nextCruiseSailingDate ?? cruiseSailingDate
         ).trim();
-        if (shipDeparture) {
-          params.set("shipDeparture", shipDeparture);
+        if (nextShipDepartureVal) {
+          params.set("shipDeparture", nextShipDepartureVal);
         }
         if (nextShipVal) {
           params.set("ship", nextShipVal);
         }
         if (sailingId) {
           params.set("sailing", sailingId);
+        }
+        if (stopId) {
+          params.set("stop_id", stopId);
         }
         if (nextCruiseSailDateVal) {
           params.set("sailing_date", nextCruiseSailDateVal);
@@ -243,6 +267,7 @@ export default function PortDayExcursionCatalogSection({
       sailingDate,
       shipSlug,
       sailingId,
+      stopId,
       partySize,
       ship,
       cruiseSailingDate,
@@ -435,16 +460,83 @@ export default function PortDayExcursionCatalogSection({
           </div>
         </div>
 
+        {cpContextStatus === "active" && sailingId ? (
+          <div
+            data-testid="catalog-active-cp-sailing-summary"
+            className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-cyan-400/35 bg-cyan-950/35 px-3.5 py-2 text-xs text-cyan-100"
+          >
+            <strong className="uppercase tracking-wider text-cyan-300">
+              Active Cruise Promenade Sailing:
+            </strong>
+            {ship ? (
+              <span>
+                Ship: <strong className="text-white">{ship}</strong>
+              </span>
+            ) : null}
+            {cruiseSailingDate ? (
+              <span>
+                Embarkation: <strong className="text-white">{cruiseSailingDate}</strong>
+              </span>
+            ) : null}
+            <span>
+              Port call: <strong className="text-white">{sailingDate}</strong>
+            </span>
+            {stopId ? (
+              <span>
+                Stop: <strong className="text-white">{stopId}</strong>
+              </span>
+            ) : null}
+            {shipArrival ? (
+              <span>
+                Arrival: <strong className="text-white">{shipArrival}</strong>
+              </span>
+            ) : null}
+            {shipDeparture ? (
+              <span>
+                Departure: <strong className="text-white">{shipDeparture}</strong>
+              </span>
+            ) : null}
+            <span>
+              All-aboard:{" "}
+              <strong className="text-white">
+                {allAboard
+                  ? `${allAboard}${
+                      allAboardSource === "modeled_planning_unverified"
+                        ? " (modeled — confirm onboard)"
+                        : allAboardSource === "handoff_planning_unverified"
+                          ? " (planning — confirm onboard)"
+                          : ""
+                    }`
+                  : "Unconfirmed"}
+              </strong>
+            </span>
+          </div>
+        ) : null}
+
         <div className="grid gap-4 lg:grid-cols-12 lg:items-end">
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-5 lg:col-span-12">
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-6 lg:col-span-12">
             <div>
               <label className="block text-[11px] font-semibold text-slate-400">
                 Ship Arrival
               </label>
               <input
                 type="time"
+                aria-label="Ship Arrival"
                 value={shipArrival}
                 onChange={(e) => setShipArrival(e.target.value)}
+                className="mt-1 w-full rounded-xl border border-white/15 bg-slate-950 px-2.5 py-2 text-xs text-white"
+              />
+            </div>
+            <div>
+              <label className="block text-[11px] font-semibold text-slate-400">
+                Ship Departure
+              </label>
+              <input
+                type="time"
+                aria-label="Ship Departure"
+                data-testid="catalog-ship-departure-input"
+                value={shipDeparture}
+                onChange={(e) => setShipDeparture(e.target.value)}
                 className="mt-1 w-full rounded-xl border border-white/15 bg-slate-950 px-2.5 py-2 text-xs text-white"
               />
             </div>
@@ -454,8 +546,12 @@ export default function PortDayExcursionCatalogSection({
               </label>
               <input
                 type="time"
+                aria-label="All-Aboard (planning time)"
                 value={allAboard}
-                onChange={(e) => setAllAboard(e.target.value)}
+                onChange={(e) => {
+                  setAllAboard(e.target.value);
+                  setAllAboardSource(e.target.value ? "handoff_planning_unverified" : "unconfirmed");
+                }}
                 className="mt-1 w-full rounded-xl border border-white/15 bg-slate-950 px-2.5 py-2 text-xs text-white"
               />
             </div>
@@ -465,6 +561,7 @@ export default function PortDayExcursionCatalogSection({
               </label>
               <input
                 type="date"
+                aria-label="Port Date"
                 value={sailingDate}
                 onChange={(e) => setSailingDate(e.target.value)}
                 className="mt-1 w-full rounded-xl border border-white/15 bg-slate-950 px-2.5 py-2 text-xs text-white"
@@ -475,6 +572,7 @@ export default function PortDayExcursionCatalogSection({
                 Party Size
               </label>
               <select
+                aria-label="Party Size"
                 value={partySize}
                 onChange={(e) => setPartySize(Number(e.target.value))}
                 className="mt-1 w-full rounded-xl border border-white/15 bg-slate-950 px-2.5 py-2 text-xs text-white"

@@ -9,8 +9,12 @@ import { getPortBySlug, getPortSlugs } from "@/lib/dcc/ports";
 import { getCruisePortReference, getCruisePortViatorSearch } from "@/lib/dcc/cruisePortDirectory";
 import {
   buildPortPageMetadata,
+  buildSafeBannerSearchParams,
   renderPortPage,
+  toScheduledCruisePortCallsOverride,
+  type PortPageSearchParams,
 } from "@/app/ports/[slug]/PortPageShared";
+import { resolveCruisePromenadeSailingContextAsync } from "@/lib/dcc/sharedTripRecheck";
 
 import KahuluiMaalaeaWhaleWatchingPlanner from "@/app/components/dcc/KahuluiMaalaeaWhaleWatchingPlanner";
 import PortDayExcursionCatalogSection from "@/app/components/dcc/PortDayExcursionCatalogSection";
@@ -57,83 +61,144 @@ export async function generateMetadata({
   };
 }
 
+function readFirstQueryString(
+  query: PortPageSearchParams,
+  key: string,
+): string | undefined {
+  const val = query[key];
+  const str = Array.isArray(val) ? val[0] : val;
+  return typeof str === "string" && str.trim().length > 0 ? str.trim() : undefined;
+}
+
 export default async function PortPage({
   params,
   searchParams,
 }: {
   params: Promise<{ slug: string }>;
-  searchParams?: Promise<{
-    scenario?: string;
-    shipArrival?: string;
-    allAboard?: string;
-    shipDeparture?: string;
-    ship?: string;
-    sailing?: string;
-    viewMode?: string;
-    category?: string;
-    date?: string;
-    port_date?: string;
-    partySize?: string;
-    party_size?: string;
-    sailing_date?: string;
-  }>;
+  searchParams?: Promise<PortPageSearchParams>;
 }) {
   const { slug } = await params;
-  const query = searchParams ? await searchParams : {};
+  const query: PortPageSearchParams = searchParams ? await searchParams : {};
   const reference = getReferencePage(slug);
   if (!reference) return renderPortPage(slug, false, query);
   const viatorUrl = getCruisePortViatorSearch(reference);
   const isKahului = reference.slug === "kahului";
   const excursionProfile = resolveCruisePortExcursionProfile(reference.slug);
+  const rawScenario = readFirstQueryString(query, "scenario");
   const initialScenarioFilter =
-    query.scenario === "fits" ||
-    query.scenario === "runs_too_late" ||
-    query.scenario === "missing_operator_info"
-      ? query.scenario
+    rawScenario === "fits" ||
+    rawScenario === "runs_too_late" ||
+    rawScenario === "missing_operator_info"
+      ? rawScenario
       : "all";
 
-  const hasScheduleWindow = Boolean(
-    (query.shipArrival && query.allAboard) || query.sailing,
+  const { resolution: cpContext, verifiedPortCallsOverride } =
+    await resolveCruisePromenadeSailingContextAsync(query, {
+      pagePortSlug: reference.slug,
+    });
+  const scheduledPortCallsOverride = toScheduledCruisePortCallsOverride(
+    verifiedPortCallsOverride,
   );
-  const initialViewMode: PortDayExcursionViewMode =
-    query.viewMode === "shortlist_2h" || query.viewMode === "2h"
-      ? "shortlist_2h"
-      : query.viewMode === "fits_sailing" || query.viewMode === "fits"
-        ? "fits_sailing"
-        : query.viewMode === "browse_all"
-          ? "browse_all"
-          : hasScheduleWindow
-            ? "shortlist_2h"
-            : "browse_all";
 
+  const rawViewMode = readFirstQueryString(query, "viewMode");
+  const explicitViewMode: PortDayExcursionViewMode | null =
+    rawViewMode === "shortlist_2h" || rawViewMode === "2h"
+      ? "shortlist_2h"
+      : rawViewMode === "fits_sailing" || rawViewMode === "fits"
+        ? "fits_sailing"
+        : rawViewMode === "browse_all"
+          ? "browse_all"
+          : null;
+
+  const rawCategory = readFirstQueryString(query, "category");
   const initialCategory: PortDayExcursionCategoryFilter =
-    query.category === "sightseeing" ||
-    query.category === "wildlife" ||
-    query.category === "food" ||
-    query.category === "culture" ||
-    query.category === "adventure" ||
-    query.category === "family"
-      ? query.category
+    rawCategory === "sightseeing" ||
+    rawCategory === "wildlife" ||
+    rawCategory === "food" ||
+    rawCategory === "culture" ||
+    rawCategory === "adventure" ||
+    rawCategory === "family"
+      ? rawCategory
       : "all";
 
-  const rawPartySize = query.partySize || query.party_size;
-  const initialPartySize = rawPartySize ? Math.max(1, Number(rawPartySize) || 2) : 2;
-  const resolvedPortDate = query.date || query.port_date || query.sailing_date;
+  let effectiveShipArrival: string | undefined;
+  let effectiveAllAboard: string | undefined;
+  let effectiveShipDeparture: string | undefined;
+  let effectivePortDate: string | undefined;
+  let effectiveEmbarkationDate: string | undefined;
+  let effectiveShip: string | undefined;
+  let effectiveShipSlug: string | undefined;
+  let effectiveSailingId: string | undefined;
+  let effectiveStopId: string | undefined;
+  let effectiveAllAboardSource: string | undefined;
+  let initialPartySize = 2;
+  let initialViewMode: PortDayExcursionViewMode = "browse_all";
+
+  if (cpContext.status === "active") {
+    const ctx = cpContext.context;
+    effectiveShipArrival = ctx.shipArrivalTime ?? undefined;
+    effectiveAllAboard = ctx.allAboardTime ?? undefined;
+    effectiveShipDeparture = ctx.shipDepartureTime ?? undefined;
+    effectivePortDate = ctx.portDate;
+    effectiveEmbarkationDate = ctx.embarkationDate ?? undefined;
+    effectiveShip = ctx.shipName;
+    effectiveShipSlug = ctx.shipSlug;
+    effectiveSailingId = ctx.canonicalSailingId;
+    effectiveStopId = ctx.stopId;
+    effectiveAllAboardSource = ctx.allAboardSource;
+    initialPartySize = ctx.partySize;
+    initialViewMode =
+      explicitViewMode ??
+      (ctx.allAboardSource === "published_sailing_record"
+        ? "shortlist_2h"
+        : ctx.allAboardTime
+          ? "fits_sailing"
+          : "browse_all");
+  } else if (cpContext.status === "none") {
+    effectiveShipArrival = readFirstQueryString(query, "shipArrival");
+    effectiveAllAboard = readFirstQueryString(query, "allAboard");
+    effectiveShipDeparture = readFirstQueryString(query, "shipDeparture");
+    effectivePortDate =
+      readFirstQueryString(query, "port_date") ||
+      readFirstQueryString(query, "date");
+    effectiveEmbarkationDate = readFirstQueryString(query, "sailing_date");
+    effectiveShip = readFirstQueryString(query, "ship");
+    effectiveShipSlug = effectiveShip;
+    effectiveSailingId = readFirstQueryString(query, "sailing");
+    effectiveStopId = readFirstQueryString(query, "stop_id");
+    const rawPartySize =
+      readFirstQueryString(query, "partySize") ||
+      readFirstQueryString(query, "party_size");
+    initialPartySize = rawPartySize
+      ? Math.max(1, Number(rawPartySize) || 2)
+      : 2;
+    const hasScheduleWindow = Boolean(
+      (effectiveShipArrival && effectiveAllAboard) || effectiveSailingId,
+    );
+    initialViewMode =
+      explicitViewMode ?? (hasScheduleWindow ? "shortlist_2h" : "browse_all");
+  }
 
   const initialCatalogData = excursionProfile
     ? await queryPortDayExcursionCatalog({
         portSlug: reference.slug,
         viewMode: initialViewMode,
         category: initialCategory,
-        shipArrivalTime: query.shipArrival,
-        shipAllAboardTime: query.allAboard,
-        shipDepartureTime: query.shipDeparture,
-        sailingDate: resolvedPortDate,
-        shipSlug: query.ship,
-        sailingId: query.sailing,
+        shipArrivalTime: effectiveShipArrival,
+        shipAllAboardTime: effectiveAllAboard,
+        shipDepartureTime: effectiveShipDeparture,
+        sailingDate: effectivePortDate,
+        shipSlug: effectiveShipSlug,
+        sailingId: effectiveSailingId,
+        stopId: effectiveStopId,
         partySize: initialPartySize,
-        ship: query.ship,
-        cruiseSailDate: query.sailing_date,
+        ship: effectiveShip,
+        cruiseSailDate: effectiveEmbarkationDate,
+        scheduledPortCallsOverride,
+        originatingSite:
+          cpContext.status === "active" ? "cruisepromenade.com" : undefined,
+        surface:
+          cpContext.status === "active" ? "cruisepromenade_port_day" : undefined,
         limit: 12,
         offset: 0,
       }).catch(() => null)
@@ -142,7 +207,11 @@ export default async function PortPage({
   return (
     <main className="mx-auto max-w-6xl space-y-8 px-6 py-14 text-zinc-100">
       <Suspense fallback={null}>
-        <ContextualCruiseReturnBanner defaultPortSlug={reference.slug} />
+        <ContextualCruiseReturnBanner
+          defaultPortSlug={reference.slug}
+          initialSearchParams={buildSafeBannerSearchParams(cpContext, query)}
+          serverResolution={cpContext}
+        />
       </Suspense>
       <Link href="/ports" className="text-sm text-cyan-300">← Browse cruise ports</Link>
       <header className="space-y-3">
@@ -160,9 +229,9 @@ export default async function PortPage({
         <KahuluiMaalaeaWhaleWatchingPlanner
           contextSurface="kahului_port_page"
           initialScenarioFilter={initialScenarioFilter}
-          initialShipArrivalTime={query.shipArrival}
-          initialShipAllAboardTime={query.allAboard}
-          initialShipDepartureTime={query.shipDeparture}
+          initialShipArrivalTime={effectiveShipArrival}
+          initialShipAllAboardTime={effectiveAllAboard}
+          initialShipDepartureTime={effectiveShipDeparture}
         />
       ) : null}
 
@@ -172,15 +241,18 @@ export default async function PortPage({
           initialCatalogData={initialCatalogData}
           initialViewMode={initialViewMode}
           initialCategory={initialCategory}
-          initialShipArrivalTime={query.shipArrival}
-          initialShipAllAboardTime={query.allAboard}
-          initialShipDepartureTime={query.shipDeparture}
-          initialSailingDate={resolvedPortDate}
-          initialShipSlug={query.ship}
-          initialSailingId={query.sailing}
+          initialShipArrivalTime={effectiveShipArrival}
+          initialShipAllAboardTime={effectiveAllAboard}
+          initialShipDepartureTime={effectiveShipDeparture}
+          initialSailingDate={effectivePortDate}
+          initialShipSlug={effectiveShipSlug}
+          initialSailingId={effectiveSailingId}
+          initialStopId={effectiveStopId}
+          initialAllAboardSource={effectiveAllAboardSource}
+          cpContextStatus={cpContext.status}
           initialPartySize={initialPartySize}
-          initialShip={query.ship}
-          initialCruiseSailingDate={query.sailing_date}
+          initialShip={effectiveShip}
+          initialCruiseSailingDate={effectiveEmbarkationDate}
         />
       ) : null}
 

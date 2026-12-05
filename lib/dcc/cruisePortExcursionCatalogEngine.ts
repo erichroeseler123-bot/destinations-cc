@@ -1,4 +1,8 @@
 import { getPortClockLedger, hasPublishedPortClockEvidence } from "./cruise/portClockLedger";
+import {
+  buildStablePortStopId,
+  matchesStablePortStopId,
+} from "./sharedTripRecheck";
 import { createHash } from "node:crypto";
 import { getViatorClient } from "@/lib/viator/client";
 import { getViatorPublicConfig } from "@/lib/viator/config";
@@ -180,6 +184,7 @@ export type PortDayWindowTimeSource =
 export interface ScheduledCruisePortCall {
   sailingId: string;
   sailingAliases?: string[];
+  stopId?: string;
   shipSlug: string;
   shipName: string;
   portSlug: string;
@@ -382,6 +387,8 @@ export interface PortDayExcursionCatalogResponse {
     allAboardToShipDepartureMinutes: number | null;
     departureTimeSource: PortDayDepartureTimeSource;
     sailingDate: string;
+    embarkationDate?: string | null;
+    stopId?: string | null;
     partySize: number;
     shipSlug?: string | null;
     shipName?: string | null;
@@ -1424,6 +1431,7 @@ export function evaluateEvidenceReviewPriority(params: {
 export const SCHEDULED_CRUISE_PORT_CALLS: ScheduledCruisePortCall[] = getPortClockLedger().portCalls.map((r) => ({
   sailingId: r.sailingId,
   ...(r.sailingAliases ? { sailingAliases: r.sailingAliases } : {}),
+  stopId: buildStablePortStopId(r),
   shipName: r.shipName,
   shipSlug: r.shipSlug,
   portSlug: r.portSlug,
@@ -1463,12 +1471,15 @@ function allAboardLabel(time: string, source: PortDayWindowTimeSource): string {
 export function resolveScheduledPortCall(params: {
   portSlug: string;
   sailingDate?: string | null;
+  embarkationDate?: string | null;
+  stopId?: string | null;
   shipSlug?: string | null;
   sailingId?: string | null;
   shipArrivalTime?: string | null;
   shipAllAboardTime?: string | null;
   shipDepartureTime?: string | null;
   profile: CruisePortExcursionProfile;
+  scheduledPortCallsOverride?: ScheduledCruisePortCall[];
 }): {
   matchedPortCall: ScheduledCruisePortCall | null;
   shipArrivalTime: string;
@@ -1481,6 +1492,8 @@ export function resolveScheduledPortCall(params: {
   allAboardToShipDepartureMinutes: number | null;
   departureTimeSource: PortDayDepartureTimeSource;
   sailingDate: string;
+  embarkationDate: string | null;
+  stopId: string | null;
   shipSlug: string | null;
   shipName: string | null;
   sailingId: string | null;
@@ -1489,6 +1502,8 @@ export function resolveScheduledPortCall(params: {
   const rawSailingId = params.sailingId ? String(params.sailingId).trim() : null;
   const rawShipSlug = params.shipSlug ? normalizeShipSlug(params.shipSlug) : null;
   const rawDate = params.sailingDate ? String(params.sailingDate).trim() : null;
+  const rawEmbarkationDate = params.embarkationDate ? String(params.embarkationDate).trim() : null;
+  const rawStopId = params.stopId ? String(params.stopId).trim() : null;
   const explicitArrivalMin = parseHhMm(params.shipArrivalTime);
   const explicitAllAboardMin = parseHhMm(params.shipAllAboardTime);
   const explicitAllAboardMissing = isExplicitMissingToken(params.shipAllAboardTime);
@@ -1496,7 +1511,8 @@ export function resolveScheduledPortCall(params: {
   const hasExplicitDepartureParam =
     typeof params.shipDepartureTime === "string" && params.shipDepartureTime.trim().length > 0;
 
-  let candidates = SCHEDULED_CRUISE_PORT_CALLS.filter(
+  const sourceCalls = params.scheduledPortCallsOverride ?? SCHEDULED_CRUISE_PORT_CALLS;
+  let candidates = sourceCalls.filter(
     (c) => c.portSlug === profile.portSlug
   );
 
@@ -1515,6 +1531,14 @@ export function resolveScheduledPortCall(params: {
         normalizeShipSlug(c.shipName) === rawShipSlug
     );
   }
+  if (rawStopId) {
+    candidates = candidates.filter((c) =>
+      matchesStablePortStopId(c, rawStopId, [
+        c.sailingId,
+        ...(c.sailingAliases ?? []),
+      ])
+    );
+  }
   if (rawDate) {
     candidates = candidates.filter((c) => c.sailingDate === rawDate);
   }
@@ -1522,21 +1546,23 @@ export function resolveScheduledPortCall(params: {
   let matchedPortCall: ScheduledCruisePortCall | null = null;
   let isAmbiguousSchedule = false;
 
-  if (rawSailingId || rawShipSlug || rawDate) {
+  if (rawSailingId || rawShipSlug || rawDate || rawStopId) {
     if (candidates.length === 1) {
       const candidate = candidates[0];
       const candidateArrivalMin = parseHhMm(candidate.arrivalTime);
       const candidateAllAboardMin = parseHhMm(candidate.allAboardTime);
-      // If only date was provided (no sailingId/shipSlug) and caller passed custom arrival/all-aboard that conflict with the candidate, do not assume that ship's schedule
+      // If only date was provided (no sailingId/shipSlug/stopId) and caller passed custom arrival/all-aboard that conflict with the candidate, do not assume that ship's schedule
       const arrivalConflict =
         !rawSailingId &&
         !rawShipSlug &&
+        !rawStopId &&
         explicitArrivalMin !== null &&
         candidateArrivalMin !== null &&
         candidateArrivalMin !== explicitArrivalMin;
       const allAboardConflict =
         !rawSailingId &&
         !rawShipSlug &&
+        !rawStopId &&
         explicitAllAboardMin !== null &&
         candidateAllAboardMin !== null &&
         candidateAllAboardMin !== explicitAllAboardMin;
@@ -1544,9 +1570,10 @@ export function resolveScheduledPortCall(params: {
         matchedPortCall = candidate;
       }
     } else if (candidates.length > 1) {
+      const distinctDates = new Set(candidates.map((c) => c.sailingDate));
       const distinctDepartures = new Set(candidates.map((c) => c.departureTime));
       const distinctAllAboards = new Set(candidates.map((c) => c.allAboardTime));
-      if (distinctDepartures.size === 1 && distinctAllAboards.size === 1) {
+      if (distinctDates.size === 1 && distinctDepartures.size === 1 && distinctAllAboards.size === 1) {
         matchedPortCall = candidates[0];
       } else {
         isAmbiguousSchedule = true;
@@ -1562,7 +1589,7 @@ export function resolveScheduledPortCall(params: {
         : "port_estimate";
   const hasPublishedDeadline =
     candidates.length === 1 &&
-    Boolean(rawSailingId || (rawShipSlug && rawDate)) &&
+    Boolean(rawSailingId || rawStopId || (rawShipSlug && rawDate)) &&
     matchedPortCall?.allAboardPublished === true &&
     (explicitAllAboardMin === null || explicitAllAboardMin === parseHhMm(matchedPortCall.allAboardTime));
   let allAboardTimeSource: PortDayWindowTimeSource = "port_estimate";
@@ -1598,6 +1625,7 @@ export function resolveScheduledPortCall(params: {
   if (hasExplicitDepartureParam) {
     if (
       explicitDepartureMin !== null &&
+      allAboardTimeSource !== "port_estimate" &&
       allAboardMin !== null &&
       arrivalMin !== null &&
       allAboardMin > arrivalMin &&
@@ -1606,6 +1634,19 @@ export function resolveScheduledPortCall(params: {
     ) {
       shipDepartureTime = formatHhMm(explicitDepartureMin);
       allAboardToShipDepartureMinutes = explicitDepartureMin - allAboardMin;
+      departureTimeSource =
+        matchedPortCall && matchedPortCall.departureTime === shipDepartureTime
+          ? "scheduled_port_call"
+          : "request_param";
+    } else if (
+      explicitDepartureMin !== null &&
+      allAboardTimeSource === "port_estimate" &&
+      arrivalMin !== null &&
+      explicitDepartureMin > arrivalMin
+    ) {
+      // Surface ship departure independently without deriving or validating against an unconfirmed port estimate.
+      shipDepartureTime = formatHhMm(explicitDepartureMin);
+      allAboardToShipDepartureMinutes = null;
       departureTimeSource =
         matchedPortCall && matchedPortCall.departureTime === shipDepartureTime
           ? "scheduled_port_call"
@@ -1623,6 +1664,7 @@ export function resolveScheduledPortCall(params: {
     const scheduledDepMin = parseHhMm(matchedPortCall.departureTime);
     if (
       scheduledDepMin !== null &&
+      allAboardTimeSource !== "port_estimate" &&
       allAboardMin !== null &&
       arrivalMin !== null &&
       allAboardMin > arrivalMin &&
@@ -1631,6 +1673,15 @@ export function resolveScheduledPortCall(params: {
     ) {
       shipDepartureTime = formatHhMm(scheduledDepMin);
       allAboardToShipDepartureMinutes = scheduledDepMin - allAboardMin;
+      departureTimeSource = "scheduled_port_call";
+    } else if (
+      scheduledDepMin !== null &&
+      allAboardTimeSource === "port_estimate" &&
+      arrivalMin !== null &&
+      scheduledDepMin > arrivalMin
+    ) {
+      shipDepartureTime = formatHhMm(scheduledDepMin);
+      allAboardToShipDepartureMinutes = null;
       departureTimeSource = "scheduled_port_call";
     } else {
       shipDepartureTime = null;
@@ -1655,6 +1706,15 @@ export function resolveScheduledPortCall(params: {
     allAboardToShipDepartureMinutes,
     departureTimeSource,
     sailingDate: resolvedSailingDate,
+    embarkationDate: rawEmbarkationDate || null,
+    stopId:
+      matchedPortCall
+        ? matchedPortCall.stopId ||
+          buildStablePortStopId({
+            portSlug: matchedPortCall.portSlug,
+            callDate: matchedPortCall.sailingDate,
+          })
+        : rawStopId || null,
     shipSlug: matchedPortCall?.shipSlug || rawShipSlug || null,
     shipName: matchedPortCall?.shipName || null,
     sailingId: matchedPortCall?.sailingId || rawSailingId || null,
@@ -1751,19 +1811,26 @@ export function evaluateTourPortDayTimeFit(params: {
       : null;
 
   const rawDepartureMin = parseHhMm(params.shipDepartureTime);
-  const hasValidShipDeparture =
+  const departureFitsAgainstAllAboard =
     rawDepartureMin !== null &&
     allAboardMin > arrivalMin &&
     rawDepartureMin > allAboardMin &&
-    rawDepartureMin - allAboardMin <= 240 &&
+    rawDepartureMin - allAboardMin <= 240;
+  const departureFitsWithoutConfirmedAllAboard =
+    allAboardTimeSource === "port_estimate" &&
+    rawDepartureMin !== null &&
+    rawDepartureMin > arrivalMin;
+  const hasValidShipDeparture =
+    (departureFitsAgainstAllAboard || departureFitsWithoutConfirmedAllAboard) &&
     params.departureTimeSource !== "ambiguous" &&
     params.departureTimeSource !== "invalid" &&
     params.departureTimeSource !== "missing";
 
   const validShipDepartureTime = hasValidShipDeparture ? formatHhMm(rawDepartureMin!) : null;
-  const allAboardToShipDepartureMinutes = hasValidShipDeparture
-    ? rawDepartureMin! - allAboardMin
-    : null;
+  const allAboardToShipDepartureMinutes =
+    hasValidShipDeparture && departureFitsAgainstAllAboard
+      ? rawDepartureMin! - allAboardMin
+      : null;
   const equivalentShipDepartureBufferMinutes =
     allAboardToShipDepartureMinutes !== null
       ? profile.requiredReturnBufferMinutes + allAboardToShipDepartureMinutes
@@ -2405,6 +2472,10 @@ export function buildExactExcursionHandoffLinks(params: {
   sailingDate: string;
   shipArrivalTime: string;
   shipAllAboardTime: string;
+  shipDepartureTime?: string | null;
+  allAboardConfirmed?: boolean;
+  sailingId?: string | null;
+  stopId?: string | null;
   partySize?: number;
   ship?: string | null;
   cruiseSailDate?: string | null;
@@ -2464,13 +2535,27 @@ export function buildExactExcursionHandoffLinks(params: {
     port_date: sailingDate,
     party_size: String(Math.max(1, params.partySize || 2)),
   });
+  if (params.sailingId?.trim()) {
+    cpHandoffParams.set("sailing", params.sailingId.trim());
+  }
+  if (params.stopId?.trim()) {
+    cpHandoffParams.set("stop_id", params.stopId.trim());
+  }
   if (params.ship?.trim()) {
     cpHandoffParams.set("ship", params.ship.trim());
   }
+  // Keep embarkation date (sailing_date) strictly separate from port-call date (port_date).
   if (params.cruiseSailDate?.trim()) {
     cpHandoffParams.set("sailing_date", params.cruiseSailDate.trim());
-  } else if (params.ship?.trim() && sailingDate) {
-    cpHandoffParams.set("sailing_date", sailingDate);
+  }
+  if (shipArrivalTime?.trim()) {
+    cpHandoffParams.set("shipArrival", shipArrivalTime.trim());
+  }
+  if (params.shipDepartureTime?.trim()) {
+    cpHandoffParams.set("shipDeparture", params.shipDepartureTime.trim());
+  }
+  if (params.allAboardConfirmed && shipAllAboardTime?.trim()) {
+    cpHandoffParams.set("allAboard", shipAllAboardTime.trim());
   }
   if (code) {
     cpHandoffParams.set("tour_code", code);
@@ -3153,9 +3238,11 @@ export async function queryPortDayExcursionCatalog(params: {
   sailingDate?: string;
   shipSlug?: string | null;
   sailingId?: string | null;
+  stopId?: string | null;
   partySize?: number;
   ship?: string;
   cruiseSailDate?: string;
+  scheduledPortCallsOverride?: ScheduledCruisePortCall[];
   datedBerth?: string | null;
   transfers?: string | null;
   dockOrTender?: PortDayDockOrTender | string | null;
@@ -3176,12 +3263,15 @@ export async function queryPortDayExcursionCatalog(params: {
   const portCallResolution = resolveScheduledPortCall({
     portSlug: profile.portSlug,
     sailingDate: params.sailingDate || null,
+    embarkationDate: params.cruiseSailDate || null,
+    stopId: params.stopId || null,
     shipSlug: params.shipSlug || params.ship || null,
     sailingId: params.sailingId || null,
     shipArrivalTime: params.shipArrivalTime || null,
     shipAllAboardTime: params.shipAllAboardTime || null,
     shipDepartureTime: params.shipDepartureTime ?? null,
     profile,
+    scheduledPortCallsOverride: params.scheduledPortCallsOverride,
   });
 
   const shipArrivalTime = portCallResolution.shipArrivalTime;
@@ -3285,10 +3375,14 @@ export async function queryPortDayExcursionCatalog(params: {
       optionCode: chosenOptionCode,
       sailingDate,
       partySize,
-      ship: params.ship,
-      cruiseSailDate: params.cruiseSailDate,
+      ship: params.ship || portCallResolution.shipName || null,
+      cruiseSailDate: params.cruiseSailDate || portCallResolution.embarkationDate || null,
+      sailingId: portCallResolution.sailingId,
+      stopId: portCallResolution.stopId,
       shipArrivalTime,
       shipAllAboardTime,
+      shipDepartureTime,
+      allAboardConfirmed: portCallResolution.allAboardTimeSource !== "port_estimate",
       originatingSite: params.originatingSite,
       surface: params.surface,
     });
@@ -3534,6 +3628,8 @@ export async function queryPortDayExcursionCatalog(params: {
       allAboardToShipDepartureMinutes,
       departureTimeSource,
       sailingDate,
+      embarkationDate: portCallResolution.embarkationDate,
+      stopId: portCallResolution.stopId,
       partySize,
       shipSlug: portCallResolution.shipSlug,
       shipName: portCallResolution.shipName,
