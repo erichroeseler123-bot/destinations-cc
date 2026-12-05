@@ -165,6 +165,15 @@ export function buildJfdFareHarborHandoffUrl(
   );
   destination.searchParams.set("full-items", "yes");
 
+  const date = (options?.date || "").trim();
+  if (/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(date)) {
+    const monthPath = `/calendar/${date.slice(0, 4)}/${date.slice(5, 7)}/`;
+    destination.pathname = destination.pathname.replace(
+      /\/calendar\/(?:[0-9]{4}\/[0-9]{2}\/)?$/,
+      monthPath,
+    );
+  }
+
   const handoff = new URL(DCC_HANDOFF_ENDPOINT);
   handoff.searchParams.set("site", JFD_SITE);
   handoff.searchParams.set("provider", "fareharbor");
@@ -177,7 +186,6 @@ export function buildJfdFareHarborHandoffUrl(
   if (options?.sourcePage?.trim()) {
     handoff.searchParams.set("sourcePage", options.sourcePage.trim());
   }
-  const date = (options?.date || "").trim();
   if (/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(date)) {
     handoff.searchParams.set("date", date);
   }
