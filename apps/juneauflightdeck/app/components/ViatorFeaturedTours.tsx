@@ -631,6 +631,7 @@ export default function ViatorFeaturedTours({
           </span>
         </div>
 
+        {!excludeProductCodes.some((code) => code.trim().toUpperCase() === "6251SHOREXICEWALK") && (
         <a
           href={buildJfdViatorHandoffUrl(browseHref, {
             productCode: "juneau-helicopter-browse",
@@ -652,6 +653,7 @@ export default function ViatorFeaturedTours({
           <span>View all Juneau inventory on Viator</span>
           <span>&rarr;</span>
         </a>
+        )}
       </div>
 
       {/* Review Modal (Phase 2 Protected Content - On Demand Only) */}
