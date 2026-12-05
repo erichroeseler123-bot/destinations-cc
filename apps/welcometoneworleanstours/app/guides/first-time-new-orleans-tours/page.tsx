@@ -1,9 +1,13 @@
 import type { Metadata } from "next";
-import Page from "@/app/new-orleans/guides/first-time-new-orleans-tours/page";
+import Page, {
+  metadata as sharedMetadata,
+} from "@/app/new-orleans/guides/first-time-new-orleans-tours/page";
 
 export const metadata: Metadata = {
-  title: "Best New Orleans Tours for First-Time Visitors | Compare Options",
-  description: "First trip to New Orleans? Compare city tours, river cruises, swamp tours and plantation excursions based on how much time you have and what you want to understand first.",
+  ...sharedMetadata,
+  title: "New Orleans Tour Matcher for First-Time Visitors (Pickup & Schedule)",
+  description:
+    "Answer three quick questions about your hotel location, car access, and schedule to match with verified local swamp, jazz, and French Quarter tours.",
   alternates: { canonical: "/guides/first-time-new-orleans-tours" },
 };
 

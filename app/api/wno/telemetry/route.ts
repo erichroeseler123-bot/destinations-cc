@@ -73,6 +73,9 @@ function mapEventName(eventName: string) {
   if (eventName === "comparison_viewed") return "page_viewed";
   if (eventName === "comparison_boat_selected" || eventName === "boat_selected") return "cta_clicked_primary";
   if (eventName === "provider_confirmed_booking") return "booking_completed";
+  if (eventName === "affiliate_outbound_click") return "booking_opened";
+  if (eventName === "matcher_complete") return "recommendation_rendered";
+  if (eventName === "matcher_start" || eventName === "tour_card_expand") return "cta_clicked_primary";
   if (eventName.includes("booking") || eventName.includes("fareharbor")) return "booking_opened";
   if (eventName.includes("recommendation") && eventName.includes("click")) return "recommendation_clicked";
   if (eventName.includes("bundle") && eventName.includes("click")) return "recommendation_clicked";
@@ -190,7 +193,11 @@ export async function POST(request: NextRequest) {
         signup_source: clean(body.signupSource),
         consent: clean(body.consent, 80),
         email,
-        product_name: clean(body.productName),
+        product_name: clean(body.productName || body.tour_name),
+        page_slug: clean(body.page_slug || body.pageSlug, 120),
+        tour_name: clean(body.tour_name || body.tourName),
+        match_source: clean(body.match_source || body.matchSource, 80),
+        partner: clean(body.partner, 64),
         chooser_recommendation: clean(body.chooserRecommendation || body.primary_recommendation),
         recommendation_match: cleanBoolean(body.recommendationMatch ?? body.recommendation_match),
         recommendation_rank: clean(body.recommendationRank || body.recommendation_rank, 32),
