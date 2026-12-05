@@ -466,7 +466,7 @@ export async function POST(request: Request) {
       normalizedRow[normalizeHeaderKey(k)] = v;
     }
 
-    const bookingRef = pickField(normalizedRow, [
+    const rawBookingRef = pickField(normalizedRow, [
       "booking_ref",
       "order_id",
       "reference",
@@ -481,6 +481,12 @@ export async function POST(request: Request) {
       pickField(normalizedRow, ["provider", "source", "network", "platform"]),
       defaultProvider,
     );
+    // FareHarbor exports display numeric booking IDs with a leading '#'.
+    // Strip only that exact numeric form; preserve all other provider IDs.
+    const bookingRef =
+      provider === "fareharbor" && /^#\d+$/.test(rawBookingRef)
+        ? rawBookingRef.slice(1)
+        : rawBookingRef;
 
     if (!bookingRef) {
       rejectedCount += 1;
@@ -518,6 +524,13 @@ export async function POST(request: Request) {
           "dcc_handoff_id",
           "click_id",
           "partner_booking_ref",
+          "campaign",
+          "campaign_value",
+          "cmp",
+          "voucher",
+          "voucher_number",
+          "asn_ref",
+          "asn",
         ]),
       ) || "";
     const grossUsd = parseMoneyAmount(
@@ -533,12 +546,23 @@ export async function POST(request: Request) {
     );
     const commissionUsd = parseMoneyAmount(
       pickField(normalizedRow, [
+        "actual_income",
+        "actual_commission",
         "commission_usd",
         "payout",
         "earnings",
         "commission",
         "paid_commission",
         "net_commission",
+        "affiliate_payout",
+      ]),
+    );
+    const estimatedCommissionUsd = parseMoneyAmount(
+      pickField(normalizedRow, [
+        "potential_income",
+        "potential_commission",
+        "estimated_commission",
+        "commission_estimate",
       ]),
     );
     const productCode =
@@ -548,6 +572,8 @@ export async function POST(request: Request) {
         "sku",
         "tour_code",
         "item_id",
+        "product_id",
+        "activity_id",
       ]) || null;
     const rawStatus = pickField(normalizedRow, [
       "status",
@@ -579,6 +605,8 @@ export async function POST(request: Request) {
       "guests",
       "pax",
       "travelers",
+      "number_of_participants",
+      "participants",
     ]);
     const parsedPartySize = rawPartySize ? Number(rawPartySize) : NaN;
     const bookedPartySize =
@@ -647,17 +675,17 @@ export async function POST(request: Request) {
     const effectiveEstimatedCommission = isCancelledOrRefunded
       ? 0
       : provider === "direct"
-        ? commissionUsd ?? computedDirectCommission
-        : commissionUsd;
+        ? commissionUsd ?? estimatedCommissionUsd ?? computedDirectCommission
+        : estimatedCommissionUsd ?? commissionUsd;
     const effectivePaidCommission = isCancelledOrRefunded
       ? 0
       : provider === "direct"
         ? eventType === "COMMISSION_RECONCILED"
           ? commissionUsd ?? computedDirectCommission ?? 0
           : 0
-        : isDirectPreCompletion
-          ? 0
-          : commissionUsd;
+        : eventType === "COMMISSION_RECONCILED"
+          ? commissionUsd ?? 0
+          : 0;
 
     const outcome = await recordCommercialOutcome({
       reporterClientId: "admin:owner-control-center-reconcile-importer",
