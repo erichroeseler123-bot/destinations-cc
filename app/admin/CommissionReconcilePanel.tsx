@@ -200,7 +200,9 @@ export default function CommissionReconcilePanel({
             </span>
           </div>
           <p className="text-[11px] text-zinc-400">
-            Also accepts raw partner columns: GYG <code>Booking ID</code>, <code>Campaign</code>,{" "}
+            Standard aliases also work: <code>booking_ref</code>, <code>handoff_id</code>,{" "}
+            <code>gross_usd</code>, <code>commission_usd</code>, <code>status</code>,{" "}
+            <code>share_code</code>. Raw partner columns: GYG <code>Booking ID</code>, <code>Campaign</code>,{" "}
             <code>Actual income</code>, <code>Potential income</code>; FareHarbor{" "}
             <code>Booking ID</code>, <code>Voucher</code>, <code>ASN Ref</code>,{" "}
             <code>Affiliate payout</code>. A leading # is stripped from numeric FareHarbor booking IDs.{" "}
