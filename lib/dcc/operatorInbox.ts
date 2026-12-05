@@ -2678,8 +2678,16 @@ const BOOKING_BLOCKER_PATTERNS = [
   /\b(?:booking link|checkout link|checkout page) (?:is (?:broken|not working)|(?:does not|doesn['’]t|won['’]t) (?:work|load|open))\b/i,
 ];
 
+// A recorded promotional message remains in the full inbox for audit, but
+// must not outrank travelers in the customer reply queue.
+const CREDIT_PHISHING_PATTERN =
+  /your balance has been credited with \$?[\d,]+\.?\s*sign in\s*[-:]\s*https?:\/\/\S+/i;
+
 function getCustomerReplyPriority(item: OperatorInboxItem): OperatorInboxItem["customerReplyPriority"] {
   if (item.classification !== "genuine" || !(item.contact.email || item.contact.phone)) return;
+  if (CREDIT_PHISHING_PATTERN.test([
+    item.contact.name, item.tripDetails.headline, item.tripDetails.messageOrNotes,
+  ].filter(Boolean).join(" "))) return;
   if (item.triageStatus === "booking_blocked") return "booking_blocked";
   if (item.triageStatus !== "new" && item.triageStatus !== "in_review") return;
   if (!CUSTOMER_INQUIRY_CHANNELS.has(item.channel)) return;
