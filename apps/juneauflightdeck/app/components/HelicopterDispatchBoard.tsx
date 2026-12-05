@@ -572,16 +572,16 @@ export default function HelicopterDispatchBoard({
                   <div style={{ display: "flex", flexDirection: "column", gap: 6, alignItems: "flex-start" }}>
                     <a
                       href={buildJfdFareHarborHandoffUrl(
-                      "https://fareharbor.com/embeds/book/coastalhelicopters/items/413056/calendar/?asn=aktourcenter&full-items=yes",
-                      {
-                        productCode: "413056",
-                        campaign: "jfd-dispatch-coastal-fhdn",
-                        sourcePage: sourcePage || "/helicopter",
-                        asnRef: "jfd-helicopter-coastal-icefield",
-                        date: initialDate,
-                        partySize: initialPassengerCount,
-                      },
-                    )}
+                        "https://fareharbor.com/embeds/book/coastalhelicopters/items/413056/calendar/?asn=aktourcenter&full-items=yes",
+                        {
+                          productCode: "413056",
+                          campaign: "jfd-dispatch-coastal-fhdn",
+                          sourcePage: sourcePage || "/helicopter",
+                          asnRef: "jfd-helicopter-coastal-icefield",
+                          date: initialDate,
+                          partySize: initialPassengerCount,
+                        },
+                      )}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="button button-primary"
