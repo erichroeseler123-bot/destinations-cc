@@ -154,7 +154,7 @@ export function buildJfdFareHarborHandoffUrl(
     return trimmed;
   }
 
-  if (!/^(?:www\\.)?fareharbor\\.com$/i.test(destination.hostname)) {
+  if (!["fareharbor.com", "www.fareharbor.com"].includes(destination.hostname.toLowerCase())) {
     return trimmed;
   }
 
@@ -177,8 +177,9 @@ export function buildJfdFareHarborHandoffUrl(
   if (options?.sourcePage?.trim()) {
     handoff.searchParams.set("sourcePage", options.sourcePage.trim());
   }
-  if (/^\\d{4}-\\d{2}-\\d{2}$/.test((options?.date || "").trim())) {
-    handoff.searchParams.set("date", options!.date!.trim());
+  const date = (options?.date || "").trim();
+  if (/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(date)) {
+    handoff.searchParams.set("date", date);
   }
   if (
     typeof options?.partySize === "number" &&
