@@ -501,7 +501,7 @@ function buildVerifiedTourRecord(meta: CuratedTourMetadata): FirstTimerVerifiedT
   const cardFlowId = product.flowId || product.bookingVariants?.[0]?.flowId;
   const rawFhUrl =
     product.bookingVariants?.[0]?.bookingUrl ||
-    getFareHarborUrl(product.companyShortname, cardItemId, cardFlowId);
+    getFareHarborUrl(product.companyShortname, cardItemId, cardFlowId, FAREHARBOR_SOURCES.guide);
   const effectiveAsn = getExpectedFareHarborAsn(product.companyShortname, "aktourcenter");
   const normalizedFhUrl = normalizeFareHarborFallbackHref({
     href: rawFhUrl,

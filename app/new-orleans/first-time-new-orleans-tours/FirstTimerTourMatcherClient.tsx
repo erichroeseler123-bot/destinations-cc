@@ -51,20 +51,20 @@ type MatchSourceValue =
 function VerificationPill({ status }: { status: FactVerificationLevel }) {
   if (status === "verified") {
     return (
-      <span className="inline-block rounded bg-[#15281c] px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#86efac] border border-[#22c55e]/30">
+      <span className="inline-block rounded bg-[#e8f4ec] px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#165336] border border-[#165336]/25">
         Verified
       </span>
     );
   }
   if (status === "partial") {
     return (
-      <span className="inline-block rounded bg-[#2a2312] px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#fde68a] border border-[#d4af37]/40">
+      <span className="inline-block rounded bg-[#fcf3dc] px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#7a5210] border border-[#b8893a]/40">
         Confirm in Checkout
       </span>
     );
   }
   return (
-    <span className="inline-block rounded bg-[#2b1d19] px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#fdba74] border border-[#fb923c]/40">
+    <span className="inline-block rounded bg-[#fbeae5] px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#7f2b1c] border border-[#b45309]/30">
       Unverified
     </span>
   );
@@ -117,6 +117,7 @@ export default function FirstTimerTourMatcherClient({
       match_source: "first_timer_matcher" as const,
       first_question: questionKey,
       selected_value: selectedValue,
+      transport_type: "beacon",
     };
 
     trackEvent("matcher_start", payload);
@@ -168,6 +169,7 @@ export default function FirstTimerTourMatcherClient({
       time_window: nextAnswers.timeWindow,
       match_count: nextEval.topMatches.length,
       matched_tours: matchedSlugs,
+      transport_type: "beacon",
     };
 
     trackEvent("matcher_complete", payload);
@@ -249,6 +251,7 @@ export default function FirstTimerTourMatcherClient({
       tour_slug: tour.slug,
       match_source: matchSource,
       partner: tour.partner,
+      transport_type: "beacon",
     };
 
     trackEvent("tour_card_expand", payload);
@@ -281,6 +284,7 @@ export default function FirstTimerTourMatcherClient({
         partner: tour.partner,
       },
     });
+    flushAnalyticsQueue({ useBeacon: true });
   };
 
   const handleAffiliateOutboundClick = (
@@ -296,6 +300,7 @@ export default function FirstTimerTourMatcherClient({
       tour_slug: tour.slug,
       match_source: matchSource,
       partner: tour.partner,
+      transport_type: "beacon",
     };
 
     trackEvent("affiliate_outbound_click", payload);
@@ -315,10 +320,6 @@ export default function FirstTimerTourMatcherClient({
       partner: tour.partner,
     });
 
-    // For same-origin /api/v1/ads/click Viator redirects, WnoAnalyticsBridge skips same-host clicks,
-    // so emit seller_handoff_initiated here. For external fareharbor.com links, WnoAnalyticsBridge
-    // already emits seller_handoff_initiated on document click capture, so emit guide_engaged + beacon flush
-    // to preserve affiliate_outbound_click metadata without double-counting seller_handoff_initiated.
     const isSameOriginPartnerRedirect = tour.bookingHref.startsWith("/");
     enqueueClientAnalyticsEvent({
       eventType: isSameOriginPartnerRedirect ? "seller_handoff_initiated" : "guide_engaged",
@@ -357,6 +358,13 @@ export default function FirstTimerTourMatcherClient({
     },
   ) => {
     const { matchSource, rankedMatch } = options;
+    const outboundDataAttrs = {
+      "data-matcher-event": "affiliate_outbound_click",
+      "data-page-slug": FIRST_TIMER_MATCHER_PAGE_SLUG,
+      "data-tour-name": tour.tourName,
+      "data-match-source": matchSource,
+      "data-partner": tour.partner,
+    };
 
     return (
       <article
@@ -366,13 +374,13 @@ export default function FirstTimerTourMatcherClient({
         data-tour-name={tour.tourName}
         data-partner={tour.partner}
         data-match-source={matchSource}
-        className={`flex flex-col overflow-hidden border transition-colors ${
+        className={`wno-dir-card flex flex-col overflow-hidden rounded-2xl border bg-[#fffdf9] text-[#1e1915] transition-shadow ${
           rankedMatch
-            ? "border-[#d4af37] bg-[#191610] shadow-[0_12px_36px_rgba(0,0,0,0.45)]"
-            : "border-[#2e2920] bg-[#14120f]"
+            ? "border-2 !border-[#b8893a] shadow-[0_16px_38px_rgba(22,56,40,0.14)]"
+            : "border-[#1e1915]/12 shadow-[0_10px_28px_rgba(30,25,21,0.06)]"
         }`}
       >
-        <div className="relative aspect-[16/9] w-full overflow-hidden bg-[#100e0c]">
+        <div className="wno-dir-card-media relative aspect-[16/9] w-full overflow-hidden bg-[#1e1915]">
           <img
             src={optimizedProductImageUrl(tour.imageUrl)}
             alt={tour.imageAlt}
@@ -382,76 +390,76 @@ export default function FirstTimerTourMatcherClient({
             height={466}
             className="h-full w-full object-cover"
           />
-          <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent" />
+          <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/80 via-black/25 to-transparent" />
           <div className="absolute left-3 top-3 right-3 flex flex-wrap items-center justify-between gap-2">
-            <span className="inline-block rounded bg-[#11100d]/90 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-[#d4af37] border border-[#d4af37]/40">
+            <span className="inline-block rounded bg-[#163828]/95 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-[#faf6ee] border border-[#e4c17a]/40">
               {tour.categoryLabel}
             </span>
             {rankedMatch && (
-              <span className="inline-block rounded bg-[#d4af37] px-2.5 py-1 text-[11px] font-extrabold uppercase tracking-wider text-[#14120f]">
+              <span className="inline-block rounded bg-[#b8893a] px-2.5 py-1 text-[11px] font-extrabold uppercase tracking-wider text-[#fffdf9]">
                 #{rankedMatch.rank} {rankedMatch.rank === 1 ? "Best Match" : "Top Match"}
               </span>
             )}
           </div>
           <div className="absolute bottom-3 left-3 right-3">
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-[#e7decb]">
+            <p className="text-[11px] font-semibold uppercase tracking-wider !text-[#faf6ee]">
               Operated by {tour.operatorName} · {tour.partnerDisplayLabel}
             </p>
           </div>
         </div>
 
         <div className="flex flex-1 flex-col p-5">
-          <h3 className="font-serif text-xl font-bold leading-snug text-[#fdfbf7]">
-            <Link href={tour.detailHref} className="hover:text-[#d4af37] transition-colors">
+          <h3 className="font-serif text-xl font-bold leading-snug text-[#163828]">
+            <Link href={tour.detailHref} className="text-[#163828] hover:text-[#6b2737] transition-colors">
               {tour.tourName}
             </Link>
           </h3>
-          <p className="mt-2 text-sm leading-relaxed text-[#cfc7b8]">{tour.summary}</p>
+          <p className="mt-2 text-sm leading-relaxed text-[#4a4138]">{tour.summary}</p>
 
           {rankedMatch && (
-            <div className="mt-4 rounded border border-[#d4af37]/40 bg-[#221d13] p-3.5 text-xs leading-relaxed">
-              <p className="font-bold uppercase tracking-wider text-[#d4af37]">
+            <div className="mt-4 rounded-xl border border-[#b8893a]/45 bg-[#faf4e6] p-3.5 text-xs leading-relaxed text-[#2c1810]">
+              <p className="font-bold uppercase tracking-wider text-[#8a6220]">
                 Why it matches your answers
               </p>
-              <p className="mt-1 text-[#f6f0e4]">{rankedMatch.matchReason}</p>
-              <p className="mt-2 text-[#d8ccb8]">
-                <strong className="text-[#fde68a]">Before booking:</strong> {rankedMatch.logisticsCaution}
+              <p className="mt-1 font-medium text-[#1e1915]">{rankedMatch.matchReason}</p>
+              <p className="mt-2 text-[#4a4138]">
+                <strong className="text-[#6b2737]">Before booking:</strong> {rankedMatch.logisticsCaution}
               </p>
             </div>
           )}
 
           {/* Core verified logistics present in initial HTML */}
-          <dl className="mt-4 space-y-2.5 border-y border-[#2b261d] py-3.5 text-xs">
+          <dl className="mt-4 space-y-2.5 border-y border-[#1e1915]/12 py-3.5 text-xs">
             <div className="flex flex-col gap-1">
               <div className="flex items-center justify-between gap-2">
-                <dt className="font-bold uppercase tracking-wider text-[#a99e8d]">Price</dt>
+                <dt className="font-bold uppercase tracking-wider text-[#6b5e50]">Price</dt>
                 <VerificationPill status={tour.price.status} />
               </div>
-              <dd className="font-semibold text-[#fdfbf7]">{tour.price.value}</dd>
+              <dd className="font-bold text-[#1e1915]">{tour.price.value}</dd>
             </div>
 
-            <div className="flex flex-col gap-1 pt-1.5 border-t border-[#221e17]">
+            <div className="flex flex-col gap-1 pt-1.5 border-t border-[#1e1915]/8">
               <div className="flex items-center justify-between gap-2">
-                <dt className="font-bold uppercase tracking-wider text-[#a99e8d]">Pickup / Meeting</dt>
+                <dt className="font-bold uppercase tracking-wider text-[#6b5e50]">Pickup / Meeting</dt>
                 <VerificationPill status={tour.pickup.status} />
               </div>
-              <dd className="text-[#ebe4d7]">{tour.pickup.value}</dd>
+              <dd className="text-[#2c241d]">{tour.pickup.value}</dd>
             </div>
 
-            <div className="flex flex-col gap-1 pt-1.5 border-t border-[#221e17]">
+            <div className="flex flex-col gap-1 pt-1.5 border-t border-[#1e1915]/8">
               <div className="flex items-center justify-between gap-2">
-                <dt className="font-bold uppercase tracking-wider text-[#a99e8d]">Schedule</dt>
+                <dt className="font-bold uppercase tracking-wider text-[#6b5e50]">Schedule</dt>
                 <VerificationPill status={tour.schedule.status} />
               </div>
-              <dd className="text-[#ebe4d7]">{tour.schedule.value}</dd>
+              <dd className="text-[#2c241d]">{tour.schedule.value}</dd>
             </div>
 
-            <div className="flex flex-col gap-1 pt-1.5 border-t border-[#221e17]">
+            <div className="flex flex-col gap-1 pt-1.5 border-t border-[#1e1915]/8">
               <div className="flex items-center justify-between gap-2">
-                <dt className="font-bold uppercase tracking-wider text-[#a99e8d]">Duration</dt>
+                <dt className="font-bold uppercase tracking-wider text-[#6b5e50]">Duration</dt>
                 <VerificationPill status={tour.duration.status} />
               </div>
-              <dd className="text-[#ebe4d7]">{tour.duration.value}</dd>
+              <dd className="text-[#2c241d]">{tour.duration.value}</dd>
             </div>
           </dl>
 
@@ -465,17 +473,17 @@ export default function FirstTimerTourMatcherClient({
             onToggle={(e) =>
               handleTourCardExpand(tour, matchSource, e.currentTarget.open)
             }
-            className="mt-3 rounded border border-[#2f291f] bg-[#100f0c] px-3.5 py-2.5 text-xs text-[#d6cebf]"
+            className="wno-dir-sources-details mt-3 rounded-xl border border-[#1e1915]/14 bg-[#faf6ee] px-3.5 py-2.5 text-xs text-[#2c241d]"
           >
-            <summary className="cursor-pointer select-none font-bold uppercase tracking-wider text-[#d4af37] py-1">
-              Pickup, Schedule &amp; Unverified Details
+            <summary className="flex cursor-pointer select-none items-center justify-between font-bold uppercase tracking-wider text-[#163828] py-1">
+              <span>Pickup, Schedule &amp; Unverified Details</span>
             </summary>
-            <div className="mt-3 space-y-3 border-t border-[#262119] pt-3 leading-relaxed">
+            <div className="mt-3 space-y-3 border-t border-[#1e1915]/12 pt-3 leading-relaxed">
               <div>
-                <p className="font-bold uppercase tracking-wider text-[#86efac] text-[11px]">
+                <p className="font-bold uppercase tracking-wider text-[#165336] text-[11px]">
                   Verified Operator Facts
                 </p>
-                <ul className="mt-1.5 list-disc space-y-1 pl-4 text-[#e5decfe6]">
+                <ul className="mt-1.5 list-disc space-y-1 pl-4 text-[#2c241d]">
                   {tour.verifiedFacts.map((fact) => (
                     <li key={fact}>{fact}</li>
                   ))}
@@ -484,10 +492,10 @@ export default function FirstTimerTourMatcherClient({
                 </ul>
               </div>
               <div>
-                <p className="font-bold uppercase tracking-wider text-[#fdba74] text-[11px]">
+                <p className="font-bold uppercase tracking-wider text-[#7f2b1c] text-[11px]">
                   Unverified / Confirm in Checkout
                 </p>
-                <ul className="mt-1.5 list-disc space-y-1 pl-4 text-[#d8ccb8]">
+                <ul className="mt-1.5 list-disc space-y-1 pl-4 text-[#4a4138]">
                   {tour.unknownOrConfirmItems.map((item) => (
                     <li key={item}>{item}</li>
                   ))}
@@ -510,8 +518,9 @@ export default function FirstTimerTourMatcherClient({
                   fallbackHref={tour.fareHarbor.fallbackHref}
                   fullItems="yes"
                   placement={`first_timer_matcher_${matchSource}`}
+                  dataAttributes={outboundDataAttrs}
                   onBookingClick={() => handleAffiliateOutboundClick(tour, matchSource)}
-                  className="flex-1 inline-flex min-h-[44px] items-center justify-center bg-[#d4af37] px-4 py-2.5 text-center text-xs font-extrabold uppercase tracking-wider text-[#14120f] hover:bg-[#ffe494] transition"
+                  className="wno-dir-primary-btn flex-1 inline-flex min-h-[44px] items-center justify-center rounded-full bg-[#163828] px-4 py-2.5 text-center text-xs font-extrabold uppercase tracking-wider text-[#faf6ee] hover:bg-[#6b2737] transition"
                 >
                   {tour.bookingCtaLabel}
                 </FareHarborBookingButton>
@@ -519,21 +528,17 @@ export default function FirstTimerTourMatcherClient({
                 <a
                   href={tour.bookingHref}
                   onClick={() => handleAffiliateOutboundClick(tour, matchSource)}
-                  data-matcher-event="affiliate_outbound_click"
-                  data-page-slug={FIRST_TIMER_MATCHER_PAGE_SLUG}
-                  data-tour-name={tour.tourName}
-                  data-match-source={matchSource}
-                  data-partner={tour.partner}
+                  {...outboundDataAttrs}
                   data-wno-product={tour.slug}
                   data-cta-location={`first_timer_matcher_${matchSource}`}
-                  className="flex-1 inline-flex min-h-[44px] items-center justify-center bg-[#d4af37] px-4 py-2.5 text-center text-xs font-extrabold uppercase tracking-wider text-[#14120f] hover:bg-[#ffe494] transition"
+                  className="wno-dir-primary-btn flex-1 inline-flex min-h-[44px] items-center justify-center rounded-full bg-[#163828] px-4 py-2.5 text-center text-xs font-extrabold uppercase tracking-wider text-[#faf6ee] hover:bg-[#6b2737] transition"
                 >
                   {tour.bookingCtaLabel}
                 </a>
               )}
               <Link
                 href={tour.detailHref}
-                className="inline-flex min-h-[44px] items-center justify-center border border-[#d4af37]/45 px-4 py-2.5 text-center text-xs font-bold uppercase tracking-wider text-[#fdfbf7] hover:border-[#d4af37] hover:text-[#d4af37] transition"
+                className="inline-flex min-h-[44px] items-center justify-center rounded-full border border-[#163828]/35 bg-[#faf6ee] px-4 py-2.5 text-center text-xs font-bold uppercase tracking-wider text-[#163828] hover:border-[#163828] transition"
               >
                 Tour Details
               </Link>
@@ -542,7 +547,7 @@ export default function FirstTimerTourMatcherClient({
             {tour.partner === "viator" && tour.viatorReselectionNote && (
               <p
                 data-testid="wno-guide-card-reselection-note"
-                className="mt-2.5 rounded border border-[#b8860b]/50 bg-[#fcf5e3] px-2.5 py-1.5 text-[11px] font-medium leading-relaxed !text-[#2b2110]"
+                className="mt-2.5 rounded-lg border border-[#b8860b]/45 bg-[#fcf5e3] px-2.5 py-1.5 text-[11px] font-medium leading-relaxed text-[#2b2110]"
               >
                 {tour.viatorReselectionNote}
               </p>
@@ -560,21 +565,21 @@ export default function FirstTimerTourMatcherClient({
         id="first-timer-matcher"
         aria-labelledby="matcher-heading"
         data-page-slug={FIRST_TIMER_MATCHER_PAGE_SLUG}
-        className="mt-6 rounded-sm border border-[#d4af37]/50 bg-[#171511] p-5 sm:p-7 shadow-[0_16px_48px_rgba(0,0,0,0.45)]"
+        className="wno-dir-filter-bar mt-6 rounded-2xl border border-[#1e1915]/15 bg-[#fffdf9] p-5 sm:p-7 shadow-[0_14px_36px_rgba(30,25,21,0.08)]"
       >
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between border-b border-[#2c261d] pb-4">
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between border-b border-[#1e1915]/12 pb-4">
           <div>
-            <p className="text-[11px] font-bold uppercase tracking-[0.22em] text-[#d4af37]">
+            <p className="text-[11px] font-bold uppercase tracking-[0.22em] text-[#8a6220]">
               3-Question First-Timer Matcher
             </p>
-            <h2 id="matcher-heading" className="mt-1 font-serif text-2xl text-[#fdfbf7]">
+            <h2 id="matcher-heading" className="mt-1 font-serif text-2xl text-[#163828]">
               Match Tours to Your Hotel, Car Access &amp; Time Window
             </h2>
           </div>
           <div className="flex items-center gap-3">
             <span
               aria-live="polite"
-              className="inline-block rounded bg-[#231f17] px-3 py-1.5 text-xs font-semibold text-[#e7decb] border border-[#3a3224]"
+              className="inline-block rounded-full bg-[#f4ecde] px-3.5 py-1.5 text-xs font-bold text-[#163828] border border-[#b8893a]/40"
             >
               {evaluation.isComplete
                 ? `Showing Top ${evaluation.topMatches.length} Matches`
@@ -591,7 +596,7 @@ export default function FirstTimerTourMatcherClient({
         >
           {/* Question 1: Where are you staying? */}
           <fieldset>
-            <legend className="text-sm font-bold text-[#fdfbf7]">
+            <legend className="text-sm font-bold text-[#1e1915]">
               1. Where are you staying?
             </legend>
             <div className="mt-2.5 grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
@@ -600,10 +605,10 @@ export default function FirstTimerTourMatcherClient({
                 return (
                   <label
                     key={opt.value}
-                    className={`relative flex min-h-[56px] cursor-pointer flex-col justify-center rounded border p-3.5 transition ${
+                    className={`relative flex min-h-[58px] cursor-pointer flex-col justify-center rounded-xl border p-3.5 transition ${
                       checked
-                        ? "border-[#d4af37] bg-[#262013] text-[#fdfbf7] ring-1 ring-[#d4af37]"
-                        : "border-[#332c22] bg-[#11100d] text-[#dcd5ca] hover:border-[#d4af37]/60"
+                        ? "border-2 border-[#163828] bg-[#eef6f1] text-[#163828]"
+                        : "border-[#1e1915]/18 bg-[#faf6ee] text-[#1e1915] hover:border-[#163828]/60"
                     }`}
                   >
                     <input
@@ -618,14 +623,14 @@ export default function FirstTimerTourMatcherClient({
                       <span>{opt.label}</span>
                       <span
                         aria-hidden="true"
-                        className={`h-3.5 w-3.5 rounded-full border ${
+                        className={`h-4 w-4 rounded-full border-2 ${
                           checked
-                            ? "border-[#d4af37] bg-[#d4af37]"
-                            : "border-[#6e6454] bg-transparent"
+                            ? "border-[#163828] bg-[#163828]"
+                            : "border-[#8a7d6d] bg-white"
                         }`}
                       />
                     </span>
-                    <span className="mt-1 text-[11px] leading-snug text-[#a99e8d]">
+                    <span className="mt-1 text-[11px] leading-snug text-[#5c4f42]">
                       {opt.helper}
                     </span>
                   </label>
@@ -637,7 +642,7 @@ export default function FirstTimerTourMatcherClient({
           {/* Question 2 & Question 3 side-by-side on desktop, stacked on mobile */}
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
             <fieldset className="lg:col-span-5">
-              <legend className="text-sm font-bold text-[#fdfbf7]">
+              <legend className="text-sm font-bold text-[#1e1915]">
                 2. Do you have a rental car?
               </legend>
               <div className="mt-2.5 grid grid-cols-2 gap-2.5">
@@ -646,10 +651,10 @@ export default function FirstTimerTourMatcherClient({
                   return (
                     <label
                       key={opt.value}
-                      className={`relative flex min-h-[56px] cursor-pointer flex-col justify-center rounded border p-3.5 transition ${
+                      className={`relative flex min-h-[58px] cursor-pointer flex-col justify-center rounded-xl border p-3.5 transition ${
                         checked
-                          ? "border-[#d4af37] bg-[#262013] text-[#fdfbf7] ring-1 ring-[#d4af37]"
-                          : "border-[#332c22] bg-[#11100d] text-[#dcd5ca] hover:border-[#d4af37]/60"
+                          ? "border-2 border-[#163828] bg-[#eef6f1] text-[#163828]"
+                          : "border-[#1e1915]/18 bg-[#faf6ee] text-[#1e1915] hover:border-[#163828]/60"
                       }`}
                     >
                       <input
@@ -666,14 +671,14 @@ export default function FirstTimerTourMatcherClient({
                         <span>{opt.label}</span>
                         <span
                           aria-hidden="true"
-                          className={`h-3.5 w-3.5 rounded-full border ${
+                          className={`h-4 w-4 rounded-full border-2 ${
                             checked
-                              ? "border-[#d4af37] bg-[#d4af37]"
-                              : "border-[#6e6454] bg-transparent"
+                              ? "border-[#163828] bg-[#163828]"
+                              : "border-[#8a7d6d] bg-white"
                           }`}
                         />
                       </span>
-                      <span className="mt-1 text-[11px] leading-snug text-[#a99e8d]">
+                      <span className="mt-1 text-[11px] leading-snug text-[#5c4f42]">
                         {opt.helper}
                       </span>
                     </label>
@@ -683,7 +688,7 @@ export default function FirstTimerTourMatcherClient({
             </fieldset>
 
             <fieldset className="lg:col-span-7">
-              <legend className="text-sm font-bold text-[#fdfbf7]">
+              <legend className="text-sm font-bold text-[#1e1915]">
                 3. How much time do you have?
               </legend>
               <div className="mt-2.5 grid grid-cols-1 gap-2.5 sm:grid-cols-3">
@@ -692,10 +697,10 @@ export default function FirstTimerTourMatcherClient({
                   return (
                     <label
                       key={opt.value}
-                      className={`relative flex min-h-[56px] cursor-pointer flex-col justify-center rounded border p-3.5 transition ${
+                      className={`relative flex min-h-[58px] cursor-pointer flex-col justify-center rounded-xl border p-3.5 transition ${
                         checked
-                          ? "border-[#d4af37] bg-[#262013] text-[#fdfbf7] ring-1 ring-[#d4af37]"
-                          : "border-[#332c22] bg-[#11100d] text-[#dcd5ca] hover:border-[#d4af37]/60"
+                          ? "border-2 border-[#163828] bg-[#eef6f1] text-[#163828]"
+                          : "border-[#1e1915]/18 bg-[#faf6ee] text-[#1e1915] hover:border-[#163828]/60"
                       }`}
                     >
                       <input
@@ -710,14 +715,14 @@ export default function FirstTimerTourMatcherClient({
                         <span>{opt.label}</span>
                         <span
                           aria-hidden="true"
-                          className={`h-3.5 w-3.5 rounded-full border ${
+                          className={`h-4 w-4 rounded-full border-2 ${
                             checked
-                              ? "border-[#d4af37] bg-[#d4af37]"
-                              : "border-[#6e6454] bg-transparent"
+                              ? "border-[#163828] bg-[#163828]"
+                              : "border-[#8a7d6d] bg-white"
                           }`}
                         />
                       </span>
-                      <span className="mt-1 text-[11px] leading-snug text-[#a99e8d]">
+                      <span className="mt-1 text-[11px] leading-snug text-[#5c4f42]">
                         {opt.helper}
                       </span>
                     </label>
@@ -727,11 +732,11 @@ export default function FirstTimerTourMatcherClient({
             </fieldset>
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#2c261d] pt-4">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#1e1915]/12 pt-4">
             <div className="flex flex-wrap items-center gap-3">
               <button
                 type="submit"
-                className="inline-flex min-h-[44px] items-center justify-center bg-[#d4af37] px-5 py-2.5 text-xs font-extrabold uppercase tracking-widest text-[#14120f] hover:bg-[#ffe494] transition"
+                className="wno-dir-primary-btn inline-flex min-h-[44px] items-center justify-center rounded-full bg-[#163828] px-5 py-2.5 text-xs font-extrabold uppercase tracking-widest text-[#faf6ee] hover:bg-[#6b2737] transition"
               >
                 {evaluation.isComplete ? "Jump to Top Matches ↓" : "Update Tour Matches ↓"}
               </button>
@@ -742,29 +747,29 @@ export default function FirstTimerTourMatcherClient({
                     e.preventDefault();
                     handleReset();
                   }}
-                  className="inline-flex min-h-[44px] items-center justify-center border border-[#493f30] px-4 py-2.5 text-xs font-bold uppercase tracking-wider text-[#dcd5ca] hover:border-[#d4af37] hover:text-[#fdfbf7] transition"
+                  className="wno-dir-reset-btn inline-flex min-h-[44px] items-center justify-center rounded-full border border-[#1e1915]/25 bg-[#faf6ee] px-4 py-2.5 text-xs font-bold uppercase tracking-wider text-[#1e1915] hover:border-[#163828] transition"
                 >
                   Reset Answers
                 </a>
               )}
             </div>
-            <p className="text-xs text-[#a99e8d]">
+            <p className="text-xs text-[#5c4f42]">
               No quiz gate — all {tours.length} verified tours and booking links are listed below.
             </p>
           </div>
         </form>
 
         {evaluation.stayContextNote && (
-          <div className="mt-4 rounded border border-[#d4af37]/35 bg-[#1f1b13] p-4 text-xs leading-relaxed text-[#e7decb]">
+          <div className="mt-4 rounded-xl border border-[#b8893a]/40 bg-[#faf4e6] p-4 text-xs leading-relaxed text-[#2c1810]">
             <p>{evaluation.stayContextNote}</p>
             {answers.stayArea === "cruise-port" && portNolaClaim && (
-              <p className="mt-2 text-[11px] text-[#bfb5a2]">
+              <p className="mt-2 text-[11px] text-[#5c4f42]">
                 Source:{" "}
                 <a
                   href={portNolaClaim.authorityUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="text-[#d4af37] underline"
+                  className="font-semibold text-[#163828] underline"
                 >
                   {portNolaClaim.authorityName}
                 </a>{" "}
@@ -781,13 +786,13 @@ export default function FirstTimerTourMatcherClient({
           <div className="mb-12">
             <div className="mb-6 flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
               <div>
-                <p className="text-xs font-bold uppercase tracking-[0.2em] text-[#d4af37]">
+                <p className="text-xs font-bold uppercase tracking-[0.2em] text-[#8a6220]">
                   Best Matches for Your Plan
                 </p>
-                <h2 className="mt-1 font-serif text-3xl text-[#fdfbf7]">
+                <h2 className="mt-1 font-serif text-3xl text-[#163828]">
                   Top {evaluation.topMatches.length} Recommended Tours
                 </h2>
-                <p className="mt-2 max-w-3xl text-sm text-[#cfc7b8]">
+                <p className="mt-2 max-w-3xl text-sm text-[#4a4138]">
                   Ranked using your stay location, rental car access, and schedule against verified pickup and duration records.
                 </p>
               </div>
@@ -804,18 +809,18 @@ export default function FirstTimerTourMatcherClient({
           </div>
         )}
 
-        <div className="border-t border-[#2c261d] pt-8">
+        <div className="border-t border-[#1e1915]/12 pt-8">
           <div className="mb-6 flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
             <div>
-              <p className="text-xs font-bold uppercase tracking-[0.2em] text-[#d4af37]">
+              <p className="text-xs font-bold uppercase tracking-[0.2em] text-[#8a6220]">
                 {evaluation.isComplete ? "Keep Exploring All Verified Options" : "Verified Local Tour Lineup"}
               </p>
-              <h2 className="mt-1 font-serif text-2xl sm:text-3xl text-[#fdfbf7]">
+              <h2 className="mt-1 font-serif text-2xl sm:text-3xl text-[#163828]">
                 {evaluation.isComplete
                   ? `Remaining Verified Tours (${evaluation.remainingTours.length} More Options)`
                   : `All ${tours.length} Verified New Orleans Tours for First-Time Visitors`}
               </h2>
-              <p className="mt-2 max-w-3xl text-sm text-[#cfc7b8]">
+              <p className="mt-2 max-w-3xl text-sm text-[#4a4138]">
                 Every card below shows verified operator pricing, pickup or meeting points, schedule status, and duration — with unverified details explicitly marked so you know what to confirm in checkout.
               </p>
             </div>
@@ -835,10 +840,8 @@ export default function FirstTimerTourMatcherClient({
                   key={catKey}
                   type="button"
                   onClick={() => setCategoryFilter(catKey)}
-                  className={`min-h-[38px] rounded px-3 py-1.5 text-xs font-bold uppercase tracking-wider transition ${
-                    categoryFilter === catKey
-                      ? "bg-[#d4af37] text-[#14120f]"
-                      : "border border-[#3a3224] bg-[#161410] text-[#dcd5ca] hover:border-[#d4af37]"
+                  className={`wno-dir-filter-pill rounded-full ${
+                    categoryFilter === catKey ? "wno-dir-filter-pill-active" : ""
                   }`}
                 >
                   {label}
@@ -858,12 +861,12 @@ export default function FirstTimerTourMatcherClient({
               )}
             </div>
           ) : (
-            <div className="rounded border border-[#2f291f] bg-[#15130f] p-6 text-sm text-[#cfc7b8]">
+            <div className="rounded-xl border border-[#1e1915]/15 bg-[#fffdf9] p-6 text-sm text-[#4a4138]">
               No additional tours in this category filter — your matches in this category are highlighted above, or{" "}
               <button
                 type="button"
                 onClick={() => setCategoryFilter("all")}
-                className="font-bold text-[#d4af37] underline"
+                className="font-bold text-[#163828] underline"
               >
                 show all verified tours
               </button>
