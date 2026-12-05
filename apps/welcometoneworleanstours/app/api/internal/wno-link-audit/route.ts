@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 import { STOREFRONT_PRODUCTS } from "@/app/new-orleans/tours/pageConfig";
+import { isHeldProduct } from "@/app/new-orleans/data/truthPolicy";
+import { requireWnoInternalAuditAuth } from "../_auth";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -43,7 +45,10 @@ async function fetchHtml(path: string) {
   }
 }
 
-export async function GET() {
+export async function GET(request: Request) {
+  const auth = requireWnoInternalAuditAuth(request);
+  if (!auth.ok) return auth.response;
+
   const sitemapResponse = await fetch(`${ORIGIN}/sitemap.xml?linkAudit=${Date.now()}`, { cache: "no-store" });
   const sitemapXml = sitemapResponse.ok ? await sitemapResponse.text() : "";
   const paths = [...sitemapXml.matchAll(/<loc>https:\/\/www\.welcometoneworleanstours\.com([^<]*)<\/loc>/g)]
@@ -60,7 +65,9 @@ export async function GET() {
   }
 
   const orphaned = paths.filter((path) => path !== "/" && !(inbound.get(path)?.length));
-  const moneyPages = STOREFRONT_PRODUCTS.map((product) => `/tours/${product.slug}`);
+  const activeProducts = STOREFRONT_PRODUCTS.filter((product) => !isHeldProduct(product.slug));
+  const heldExcludedCount = STOREFRONT_PRODUCTS.length - activeProducts.length;
+  const moneyPages = activeProducts.map((product) => `/tours/${product.slug}`);
   const moneyPageCoverage = moneyPages.map((path) => {
     const page = pages.find((item) => item.path === path);
     const links = page?.ok ? anchors(page.html) : [];
@@ -91,6 +98,7 @@ export async function GET() {
       fetchedPages: pages.filter((page) => page.ok).length,
       orphaned: orphaned.length,
       moneyPages: moneyPages.length,
+      heldMoneyPagesExcluded: heldExcludedCount,
       weakMoneyPages: weakMoneyPages.length,
       genericAnchors: genericAnchors.length,
     },

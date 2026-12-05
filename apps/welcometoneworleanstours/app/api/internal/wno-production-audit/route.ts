@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { requireWnoInternalAuditAuth } from "../_auth";
 import {
   HELD_COMBO_BANNER,
   HELD_COMBO_REASON,
@@ -117,7 +118,10 @@ async function fetchPath(path: string) {
   }
 }
 
-export async function GET() {
+export async function GET(request: Request) {
+  const auth = requireWnoInternalAuditAuth(request);
+  if (!auth.ok) return auth.response;
+
   const startedAt = Date.now();
   const sitemapResponse = await fetch(`${PROD_ORIGIN}/sitemap.xml?audit=${startedAt}`, { cache: "no-store" });
   const sitemapXml = sitemapResponse.ok ? await sitemapResponse.text() : "";

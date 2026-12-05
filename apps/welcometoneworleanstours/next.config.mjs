@@ -59,6 +59,7 @@ const nextConfig = {
       { source: "/tours/airboat-small", destination: "/tours/small-airboat-swamp-adventure", permanent: true },
       { source: "/tours/oak-alley-plantation-tour", destination: "/tours/oak-alley-plantation-tour-grey-line", permanent: true },
       { source: "/tours/city-tour-three-hour", destination: "/tours/city-tour-of-new-orleans", permanent: true },
+      { source: "/tours-for/first-time-visitors", destination: "/guides/first-time-new-orleans-tours", permanent: true },
     ];
   },
   async rewrites() {

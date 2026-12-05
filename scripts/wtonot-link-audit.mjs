@@ -14,7 +14,7 @@ const startPaths = [
   "/city-tours",
   "/swamp-tours",
   "/plantation-tours",
-  "/tours-for/first-time-visitors",
+  "/guides/first-time-new-orleans-tours",
   "/guides/how-far-are-swamp-tours-from-new-orleans",
   "/guides/how-long-does-a-swamp-tour-take",
 ];

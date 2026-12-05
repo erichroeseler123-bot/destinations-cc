@@ -84,6 +84,7 @@ const WTONOT_NON_INDEXABLE_PATHS = new Set([
   "/guides/visitor-rewards",
   "/tours/covered-boat-plantation-combo",
   "/tours/jeanlafitte-swamp-tour-with-hotel-pickup",
+  "/tours-for/first-time-visitors",
 ]);
 
 function xmlEscape(value: string): string { return value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;").replaceAll("'", "&apos;"); }

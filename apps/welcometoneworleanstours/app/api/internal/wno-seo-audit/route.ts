@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { requireWnoInternalAuditAuth } from "../_auth";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -91,7 +92,10 @@ function duplicates<T extends { url: string }>(rows: T[], key: (row: T) => strin
     .map(([value, urls]) => ({ value, urls }));
 }
 
-export async function GET() {
+export async function GET(request: Request) {
+  const auth = requireWnoInternalAuditAuth(request);
+  if (!auth.ok) return auth.response;
+
   const startedAt = Date.now();
   const sitemapResponse = await fetch(`${ORIGIN}/sitemap.xml?seoAudit=${startedAt}`, { cache: "no-store" });
   const sitemapXml = sitemapResponse.ok ? await sitemapResponse.text() : "";

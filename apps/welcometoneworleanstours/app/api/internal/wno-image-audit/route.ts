@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { STOREFRONT_PRODUCTS } from "@/app/new-orleans/tours/pageConfig";
 import { resolveProductImage } from "@/app/new-orleans/lib/imageResolver";
 import { WNO_PRODUCT_IMAGE_QUALITY, WNO_PRODUCT_IMAGE_WIDTH } from "@/app/new-orleans/lib/optimizedProductImage";
+import { requireWnoInternalAuditAuth } from "../_auth";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -16,7 +17,10 @@ const INTENTIONAL_TEXT_ONLY = new Set([
   "city-cemetery-garden-district-tour",
 ]);
 
-export async function GET() {
+export async function GET(request: Request) {
+  const auth = requireWnoInternalAuditAuth(request);
+  if (!auth.ok) return auth.response;
+
   const rows = await Promise.all(
     STOREFRONT_PRODUCTS.map(async (product) => {
       const resolved = resolveProductImage(product);

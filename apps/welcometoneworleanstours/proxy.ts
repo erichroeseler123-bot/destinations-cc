@@ -23,6 +23,7 @@ export async function proxy(request: NextRequest) {
     "/things-to-do-after-a-cruise-new-orleans": "/guides/things-to-do-after-a-cruise-new-orleans",
     "/4-hours-in-new-orleans": "/guides/4-hours-in-new-orleans",
     "/first-time-new-orleans-tours": "/guides/first-time-new-orleans-tours",
+    "/tours-for/first-time-visitors": "/guides/first-time-new-orleans-tours",
   };
 
   const legacyGuideDest = legacyRootGuideRedirects[request.nextUrl.pathname];
