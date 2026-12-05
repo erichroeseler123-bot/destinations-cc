@@ -203,7 +203,8 @@ export default function CommissionReconcilePanel({
             Also accepts raw partner columns: GYG <code>Booking ID</code>, <code>Campaign</code>,{" "}
             <code>Actual income</code>, <code>Potential income</code>; FareHarbor{" "}
             <code>Booking ID</code>, <code>Voucher</code>, <code>ASN Ref</code>,{" "}
-            <code>Affiliate payout</code>. A leading # is stripped from numeric FareHarbor booking IDs.
+            <code>Affiliate payout</code>. A leading # is stripped from numeric FareHarbor booking IDs.{" "}
+            <code>Potential income</code> is kept as estimated commission; it is not reported as paid.
           </p>
         </div>
       </div>
