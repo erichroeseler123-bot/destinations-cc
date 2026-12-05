@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ChangeEvent } from "react";
 
 const SAMPLE_CSV = [
   "booking_ref,provider,handoff_id,product_code,gross_usd,commission_usd,status,booked_date,party_size,share_code,traveler_id",
@@ -41,11 +41,34 @@ export default function CommissionReconcilePanel({
   const [submitting, setSubmitting] = useState(false);
   const [result, setResult] = useState<ReconcileSummaryResponse | null>(null);
   const [copiedWebhook, setCopiedWebhook] = useState(false);
+  const [selectedFileName, setSelectedFileName] = useState("");
 
   const handleLoadSample = () => {
     setFormat("csv");
     setPayloadText(SAMPLE_CSV);
+    setSelectedFileName("");
     setResult(null);
+  };
+
+  const handleCsvFileSelected = async (
+    event: ChangeEvent<HTMLInputElement>,
+  ) => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+    if (file.size > 4 * 1024 * 1024) {
+      setResult({ ok: false, error: "CSV file must be 4 MB or smaller." });
+      return;
+    }
+    try {
+      const text = await file.text();
+      setFormat("csv");
+      setPayloadText(text);
+      setSelectedFileName(file.name);
+      setResult(null);
+    } catch {
+      setResult({ ok: false, error: "Could not read the selected CSV file." });
+    }
   };
 
   const handleCopyWebhook = async () => {
@@ -177,10 +200,14 @@ export default function CommissionReconcilePanel({
             </span>
           </div>
           <p className="text-[11px] text-zinc-400">
-            Supported headers: <code>booking_ref</code>/<code>order_id</code>,{" "}
-            <code>handoff_id</code>/<code>sub_id</code>, <code>gross_usd</code>/<code>amount</code>,{" "}
-            <code>commission_usd</code>/<code>payout</code>, <code>provider</code>,{" "}
-            <code>product_code</code>, <code>status</code>, <code>share_code</code>.
+            Standard aliases also work: <code>booking_ref</code>, <code>handoff_id</code>,{" "}
+            <code>gross_usd</code>, <code>commission_usd</code>, <code>status</code>,{" "}
+            <code>share_code</code>. Raw partner columns: GYG <code>Booking reference</code>/<code>Booking ID</code>,{" "}
+            <code>Campaign</code>, <code>Actual income</code>, <code>Potential income</code>,{" "}
+            <code>Currency</code>; FareHarbor <code>Booking ID</code>/<code>UUID</code>,{" "}
+            <code>Voucher</code>, <code>ASN Ref</code>, <code>Affiliate payout</code>. A leading # is
+            stripped from numeric FareHarbor booking IDs. <code>Potential income</code> is kept as
+            estimated commission; it is not reported as paid.
           </p>
         </div>
       </div>
@@ -220,6 +247,22 @@ export default function CommissionReconcilePanel({
             <option value="direct">Direct Operator (10%)</option>
           </select>
         </label>
+      </div>
+
+      <div className="flex flex-wrap items-center gap-3 text-xs">
+        <label className="inline-flex cursor-pointer items-center rounded-xl border border-white/15 bg-white/5 px-3 py-2 font-semibold text-zinc-200 hover:bg-white/10">
+          Choose partner CSV
+          <input
+            type="file"
+            accept=".csv,text/csv"
+            onChange={handleCsvFileSelected}
+            className="sr-only"
+            aria-label="Choose a GetYourGuide or FareHarbor CSV export"
+          />
+        </label>
+        <span className="text-zinc-400">
+          {selectedFileName || "Select a raw GetYourGuide or FareHarbor export, or paste CSV below."}
+        </span>
       </div>
 
       <textarea
