@@ -75,7 +75,7 @@ export default function ViatorFeaturedTours({
   const [reviewsLoading, setReviewsLoading] = useState<boolean>(false);
   const [reviewsError, setReviewsError] = useState<string | null>(null);
 
-  const { products, loading, isSettled, error, isLive, status, snapshotTimestamp, attribution, browseHref } =
+  const { products, loading, isSettled, error, isLive, status, snapshotTimestamp, attribution } =
     useViatorJuneauProducts({
       date: dateFilter || undefined,
       passengerCount,
@@ -435,15 +435,7 @@ export default function ViatorFeaturedTours({
           }}
         >
           <p style={{ margin: "0 0 12px 0" }}>Unable to load live Viator inventory.</p>
-          <a
-            href={browseHref}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="button button-secondary"
-            style={{ fontSize: "0.85rem" }}
-          >
-            Browse all Juneau tours directly on Viator →
-          </a>
+
         </div>
       )}
 
@@ -631,29 +623,6 @@ export default function ViatorFeaturedTours({
           </span>
         </div>
 
-        {!excludeProductCodes.some((code) => code.trim().toUpperCase() === "6251SHOREXICEWALK") && (
-        <a
-          href={buildJfdViatorHandoffUrl(browseHref, {
-            productCode: "juneau-helicopter-browse",
-            campaign: "jfd-viator-featured-browse",
-            date: dateFilter || null,
-            partySize: passengerCount,
-          })}
-          target="_blank"
-          rel="noopener noreferrer"
-          style={{
-            color: "var(--ice, #9ed9ff)",
-            fontWeight: 700,
-            textDecoration: "none",
-            display: "inline-flex",
-            alignItems: "center",
-            gap: 4,
-          }}
-        >
-          <span>View all Juneau inventory on Viator</span>
-          <span>&rarr;</span>
-        </a>
-        )}
       </div>
 
       {/* Review Modal (Phase 2 Protected Content - On Demand Only) */}
