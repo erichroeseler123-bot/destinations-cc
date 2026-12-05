@@ -14,7 +14,7 @@ import HelicopterArrival from "./HelicopterArrival";
 import OperatorIdentityMark from "./OperatorIdentityMark";
 import SourcesAndFreshness from "./SourcesAndFreshness";
 import arrivalStyles from "./HelicopterArrival.module.css";
-import { buildJfdViatorHandoffUrl } from "../../lib/viator/handoff";
+import { buildJfdFareHarborHandoffUrl, buildJfdViatorHandoffUrl } from "../../lib/viator/handoff";
 import {
   LFSE_CANONICAL_LINKS,
   TWO_HOUR_BUFFER_CLARIFICATION,
@@ -151,7 +151,7 @@ export default function HelicopterDispatchBoard({
             <div style={{ display: "flex", alignItems: "center", gap: 7 }}>
               <span style={{ color: "var(--accent)", fontWeight: 800 }}>✓</span>
               <span>
-                <strong>Booking choices:</strong> Direct operator pages &amp; Viator partner links
+                <strong>Booking choices:</strong> Direct operator pages &amp; tracked FareHarbor and Viator partner links
               </span>
             </div>
             <div style={{ display: "flex", alignItems: "center", gap: 7 }}>
@@ -294,6 +294,7 @@ export default function HelicopterDispatchBoard({
           initialDate={initialDate}
           initialPassengerCount={initialPassengerCount}
           showHeader={false}
+          excludeProductCodes={["6251SHOREXICEWALK"]}
           headline={
             isSkagway
               ? "Juneau & Skagway Corridor Glacier Helicopter Reference"
@@ -557,7 +558,7 @@ export default function HelicopterDispatchBoard({
                 </td>
                 <td style={{ color: "var(--muted)", fontSize: "0.78rem", lineHeight: 1.45 }}>
                   Icefield: $609 (260–299 lbs) / $918 (300+ lbs, 2 seats) · Dog Sled: $919 / $1,538
-                  tiers · + CBJ sales tax &amp; fees · 7+ days direct refund (24h on Viator)
+                  tiers · + CBJ sales tax &amp; fees · check Coastal’s current cancellation terms at checkout
                 </td>
                 <td style={{ color: "var(--muted)", fontSize: "0.78rem" }}>
                   <div>JNU Airport (Alex Holden Way)</div>
@@ -571,11 +572,13 @@ export default function HelicopterDispatchBoard({
                 <td>
                   <div style={{ display: "flex", flexDirection: "column", gap: 6, alignItems: "flex-start" }}>
                     <a
-                      href={buildJfdViatorHandoffUrl(
-                        "https://www.viator.com/tours/Juneau/Juneau-Shore-Excursion-Helicopter-Tour-and-Guided-Icefield-Walk/d941-6251SHOREXICEWALK?pid=P00058396&mcid=42383&medium=api&campaign=jfd-dispatch-coastal",
+                      href={buildJfdFareHarborHandoffUrl(
+                        "https://fareharbor.com/embeds/book/coastalhelicopters/items/413056/calendar/?asn=aktourcenter&full-items=yes",
                         {
-                          productCode: "6251SHOREXICEWALK",
-                          campaign: "jfd-dispatch-coastal",
+                          productCode: "413056",
+                          campaign: "jfd-dispatch-coastal-fhdn",
+                          sourcePage: sourcePage || "/helicopter",
+                          asnRef: "jfd-helicopter-coastal-icefield",
                           date: initialDate,
                           partySize: initialPassengerCount,
                         },
@@ -584,9 +587,9 @@ export default function HelicopterDispatchBoard({
                       rel="noopener noreferrer"
                       className="button button-primary"
                       style={{ whiteSpace: "nowrap", fontSize: "0.82rem", padding: "6px 12px" }}
-                      aria-label="Book Coastal Icefield Walk 6251SHOREXICEWALK on Viator"
+                      aria-label="Check Coastal Icefield Excursion availability on FareHarbor"
                     >
-                      Book on Viator (§20) ↗
+                      Check Coastal availability ↗
                     </a>
                     <a
                       href="https://coastalhelicopters.com/tours/icefield-excursion/"

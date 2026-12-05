@@ -125,3 +125,78 @@ export function buildJfdViatorHandoffUrl(
 
   return handoff.toString();
 }
+
+
+export interface BuildJfdFareHarborHandoffOptions {
+  productCode?: string | null;
+  campaign?: string | null;
+  sourcePage?: string | null;
+  date?: string | null;
+  partySize?: number | null;
+  asnRef?: string | null;
+}
+
+/**
+ * Routes a Juneau Flight Deck FareHarbor referral through DCC's durable
+ * commercial-handoff logger while preserving FareHarbor's affiliate tag.
+ */
+export function buildJfdFareHarborHandoffUrl(
+  targetUrl: string,
+  options?: BuildJfdFareHarborHandoffOptions,
+): string {
+  const trimmed = (targetUrl || "").trim();
+  if (!trimmed) return trimmed;
+
+  let destination: URL;
+  try {
+    destination = new URL(trimmed);
+  } catch {
+    return trimmed;
+  }
+
+  if (!["fareharbor.com", "www.fareharbor.com"].includes(destination.hostname.toLowerCase())) {
+    return trimmed;
+  }
+
+  destination.searchParams.set("asn", "aktourcenter");
+  destination.searchParams.set(
+    "asn-ref",
+    (options?.asnRef || options?.campaign || "jfd-coastal-fhdn").trim(),
+  );
+  destination.searchParams.set("full-items", "yes");
+
+  const date = (options?.date || "").trim();
+  if (/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(date)) {
+    const monthPath = `/calendar/${date.slice(0, 4)}/${date.slice(5, 7)}/`;
+    destination.pathname = destination.pathname.replace(
+      /\/calendar\/(?:[0-9]{4}\/[0-9]{2}\/)?$/,
+      monthPath,
+    );
+  }
+
+  const handoff = new URL(DCC_HANDOFF_ENDPOINT);
+  handoff.searchParams.set("site", JFD_SITE);
+  handoff.searchParams.set("provider", "fareharbor");
+  handoff.searchParams.set("account", "aktourcenter");
+  handoff.searchParams.set("product", (options?.productCode || "413056").trim());
+  handoff.searchParams.set("url", destination.toString());
+  if (options?.campaign?.trim()) {
+    handoff.searchParams.set("campaign", options.campaign.trim());
+  }
+  if (options?.sourcePage?.trim()) {
+    handoff.searchParams.set("sourcePage", options.sourcePage.trim());
+  }
+  if (/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(date)) {
+    handoff.searchParams.set("date", date);
+  }
+  if (
+    typeof options?.partySize === "number" &&
+    Number.isInteger(options.partySize) &&
+    options.partySize >= 1 &&
+    options.partySize <= 18
+  ) {
+    handoff.searchParams.set("partySize", String(options.partySize));
+  }
+
+  return handoff.toString();
+}

@@ -400,6 +400,7 @@ export default async function OperatorProfilePage({
             <JuneauFlightDeckPlanningCallout
               heading={`Planning a Juneau Flight with ${operator.name}?`}
               contextLabel="Juneau Flight Deck · Aviation Weather & Weight Guides"
+              showCoastalAvailability={operator.slug === "coastal-helicopters"}
             />
           )}
         </div>
