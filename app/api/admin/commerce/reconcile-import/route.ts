@@ -132,9 +132,30 @@ function pickField(
   return "";
 }
 
+function detectCurrencyFromRawMoney(raw: string): string | null {
+  if (!raw) return null;
+  if (raw.includes("€") || /\bEUR\b/i.test(raw)) return "EUR";
+  if (raw.includes("£") || /\bGBP\b/i.test(raw)) return "GBP";
+  if (/\bCAD\b|CA\$/i.test(raw)) return "CAD";
+  if (/\bAUD\b|A\$/i.test(raw)) return "AUD";
+  if (raw.includes("$") || /\bUSD\b/i.test(raw)) return "USD";
+  return null;
+}
+
+function normalizeCurrencyCode(raw: string, fallback = "USD"): string {
+  const clean = raw.trim().toUpperCase();
+  if (/^[A-Z]{3}$/.test(clean)) return clean;
+  if (clean === "€") return "EUR";
+  if (clean === "£") return "GBP";
+  if (clean === "$") return "USD";
+  return fallback;
+}
+
 function parseMoneyAmount(raw: string): number | null {
   if (!raw) return null;
-  const cleaned = raw.replace(/[$,\sUSDusd]/g, "").trim();
+  const cleaned = raw
+    .replace(/CA\$|A\$|US\$|\b(?:USD|EUR|GBP|CAD|AUD)\b|[$€£,\s]/gi, "")
+    .trim();
   if (!cleaned) return null;
   const parsed = Number(cleaned);
   if (!Number.isFinite(parsed)) return null;
@@ -206,6 +227,25 @@ function sanitizeOpaqueTokenNoPii(raw: string): string | null {
   if (/^\+?\d[\d\s().-]{6,}$/.test(trimmed)) return null;
   if (!/^[A-Za-z0-9_:-]{2,128}$/.test(trimmed)) return null;
   return trimmed;
+}
+
+function sanitizeCampaignOrHandoffHintNoPii(raw: string): string | null {
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  if (trimmed.includes("@") || /\s/.test(trimmed)) return null;
+  if (/^\+?\d[\d\s().-]{6,}$/.test(trimmed)) return null;
+  // Allow dots and slashes in domain-prefixed campaign tags (e.g. `cruisepromenade.com__hndf_...`)
+  if (!/^[A-Za-z0-9_.:/-]{2,160}$/.test(trimmed)) return null;
+  return trimmed;
+}
+
+function parseOptionalIsoTimestamp(raw: string): string | null {
+  if (!raw) return null;
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  const ms = Date.parse(trimmed);
+  if (!Number.isFinite(ms)) return null;
+  return new Date(ms).toISOString();
 }
 
 function buildOperatorMorLedgerFromDirectOutcomes(
@@ -468,10 +508,18 @@ export async function POST(request: Request) {
 
     const rawBookingRef = pickField(normalizedRow, [
       "booking_ref",
+      "booking_reference",
       "order_id",
+      "order_number",
+      "booking_number",
       "reference",
       "provider_booking_ref",
       "booking_id",
+      "uuid",
+      "display_id",
+      "shopping_cart_hash",
+      "confirmation_number",
+      "confirmation_code",
       "transaction_ref",
       "external_order_id",
       "trans_num",
@@ -516,7 +564,7 @@ export async function POST(request: Request) {
     }
 
     const handoffHint =
-      sanitizeOpaqueTokenNoPii(
+      sanitizeCampaignOrHandoffHintNoPii(
         pickField(normalizedRow, [
           "handoff_id",
           "sub_id",
@@ -526,54 +574,87 @@ export async function POST(request: Request) {
           "partner_booking_ref",
           "campaign",
           "campaign_value",
+          "utm_campaign",
           "cmp",
+          "partner_reference",
+          "external_reference_id",
           "voucher",
           "voucher_number",
           "asn_ref",
           "asn",
+          "note",
         ]),
       ) || "";
-    const grossUsd = parseMoneyAmount(
-      pickField(normalizedRow, [
-        "gross_usd",
-        "amount",
-        "total",
-        "booking_value",
-        "gross",
-        "total_price",
-        "sale_amount",
-      ]),
+    const extractedHandoffIdMatch = /(?:__|-|^|\b)((?:hndf|hof)_[A-Za-z0-9_-]{4,96})/i.exec(
+      handoffHint,
     );
-    const commissionUsd = parseMoneyAmount(
-      pickField(normalizedRow, [
-        "actual_income",
-        "actual_commission",
-        "commission_usd",
-        "payout",
-        "earnings",
-        "commission",
-        "paid_commission",
-        "net_commission",
-        "affiliate_payout",
-      ]),
-    );
-    const estimatedCommissionUsd = parseMoneyAmount(
-      pickField(normalizedRow, [
-        "potential_income",
-        "potential_commission",
-        "estimated_commission",
-        "commission_estimate",
-      ]),
-    );
+    const extractedHandoffId = extractedHandoffIdMatch?.[1] || handoffHint || null;
+
+    const rawGrossField = pickField(normalizedRow, [
+      "gross_usd",
+      "amount",
+      "total",
+      "booking_value",
+      "gross",
+      "gross_value",
+      "retail_price",
+      "cart_total",
+      "subtotal",
+      "receipt_total",
+      "amount_paid",
+      "total_price",
+      "sale_amount",
+    ]);
+    const grossUsd = parseMoneyAmount(rawGrossField);
+
+    const rawCommissionField = pickField(normalizedRow, [
+      "actual_income",
+      "actual_commission",
+      "partner_commission",
+      "affiliate_commission",
+      "commission_usd",
+      "payout",
+      "earnings",
+      "commission",
+      "paid_commission",
+      "net_commission",
+      "affiliate_payout",
+    ]);
+    const commissionUsd = parseMoneyAmount(rawCommissionField);
+
+    const rawEstimatedField = pickField(normalizedRow, [
+      "potential_income",
+      "potential_commission",
+      "estimated_commission",
+      "commission_estimate",
+    ]);
+    const estimatedCommissionUsd = parseMoneyAmount(rawEstimatedField);
+
+    const explicitCurrencyField = pickField(normalizedRow, [
+      "currency",
+      "currency_code",
+      "payout_currency",
+      "commission_currency",
+    ]);
+    const rowCurrency = explicitCurrencyField
+      ? normalizeCurrencyCode(explicitCurrencyField)
+      : detectCurrencyFromRawMoney(rawCommissionField) ||
+        detectCurrencyFromRawMoney(rawEstimatedField) ||
+        detectCurrencyFromRawMoney(rawGrossField) ||
+        "USD";
+
     const productCode =
       pickField(normalizedRow, [
         "product_code",
         "product",
         "sku",
         "tour_code",
+        "tour_id",
         "item_id",
         "product_id",
         "activity_id",
+        "option_id",
+        "tour_option_id",
       ]) || null;
     const rawStatus = pickField(normalizedRow, [
       "status",
@@ -597,9 +678,23 @@ export async function POST(request: Request) {
       pickField(normalizedRow, [
         "booked_date",
         "travel_date",
+        "date_of_travel",
+        "conduction_date",
         "tour_date",
+        "availability_date",
+        "start_date",
+        "start",
         "date",
       ]) || null;
+    const providerEventTime = parseOptionalIsoTimestamp(
+      pickField(normalizedRow, [
+        "provider_event_time",
+        "booking_date",
+        "created_at",
+        "booked_at",
+        "order_date",
+      ]),
+    );
     const rawPartySize = pickField(normalizedRow, [
       "party_size",
       "guests",
@@ -628,6 +723,10 @@ export async function POST(request: Request) {
         "ref_id",
         "referral_id",
         "provider_account",
+        "partner_id",
+        "affiliate",
+        "affiliate_company",
+        "shortname",
       ]) || null;
 
     const eventType = mapStatusToEventType(rawStatus, commissionUsd, provider);
@@ -669,9 +768,6 @@ export async function POST(request: Request) {
     // - BOOKING_FULFILLED / BOOKING_AMENDED (partial refund on completed): invoiceable, $0 paid until settled.
     // - COMMISSION_RECONCILED: paid/settled.
     // - BOOKING_CANCELLED / BOOKING_REFUNDED: $0 estimated & $0 paid.
-    const isDirectPreCompletion =
-      provider === "direct" &&
-      (eventType === "BOOKING_CONFIRMED" || eventType === "BOOKING_PENDING");
     const effectiveEstimatedCommission = isCancelledOrRefunded
       ? 0
       : provider === "direct"
@@ -696,8 +792,8 @@ export async function POST(request: Request) {
         (provider === "direct" ? "dccjuneau10" : undefined),
       providerBookingRef: bookingRef.trim(),
       eventType,
-      providerEventTime: null,
-      handoffId: handoffHint || null,
+      providerEventTime,
+      handoffId: extractedHandoffId,
       clickId: handoffHint || null,
       campaignOrRefValue: handoffHint || null,
       contextId: travelerId,
@@ -705,18 +801,21 @@ export async function POST(request: Request) {
       bookedDate,
       bookedPartySize,
       bookingValueAmount: grossUsd,
-      bookingValueCurrency: grossUsd !== null ? "USD" : null,
+      bookingValueCurrency: grossUsd !== null ? rowCurrency : null,
       estimatedCommissionAmount: effectiveEstimatedCommission,
       estimatedCommissionCurrency:
-        effectiveEstimatedCommission !== null ? "USD" : null,
+        effectiveEstimatedCommission !== null ? rowCurrency : null,
       paidCommissionAmount: effectivePaidCommission,
-      paidCommissionCurrency: effectivePaidCommission !== null ? "USD" : null,
+      paidCommissionCurrency: effectivePaidCommission !== null ? rowCurrency : null,
       rawPayload: {
         idempotencyKey,
         importFormat: format,
         rawStatus: rawStatus || "confirmed",
         refundedUsd: refundUsd,
         shareCode: rowShareCode,
+        campaign: handoffHint || null,
+        handoffId: extractedHandoffId,
+        currency: rowCurrency,
       },
     });
 

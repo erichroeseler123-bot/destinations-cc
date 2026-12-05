@@ -202,11 +202,12 @@ export default function CommissionReconcilePanel({
           <p className="text-[11px] text-zinc-400">
             Standard aliases also work: <code>booking_ref</code>, <code>handoff_id</code>,{" "}
             <code>gross_usd</code>, <code>commission_usd</code>, <code>status</code>,{" "}
-            <code>share_code</code>. Raw partner columns: GYG <code>Booking ID</code>, <code>Campaign</code>,{" "}
-            <code>Actual income</code>, <code>Potential income</code>; FareHarbor{" "}
-            <code>Booking ID</code>, <code>Voucher</code>, <code>ASN Ref</code>,{" "}
-            <code>Affiliate payout</code>. A leading # is stripped from numeric FareHarbor booking IDs.{" "}
-            <code>Potential income</code> is kept as estimated commission; it is not reported as paid.
+            <code>share_code</code>. Raw partner columns: GYG <code>Booking reference</code>/<code>Booking ID</code>,{" "}
+            <code>Campaign</code>, <code>Actual income</code>, <code>Potential income</code>,{" "}
+            <code>Currency</code>; FareHarbor <code>Booking ID</code>/<code>UUID</code>,{" "}
+            <code>Voucher</code>, <code>ASN Ref</code>, <code>Affiliate payout</code>. A leading # is
+            stripped from numeric FareHarbor booking IDs. <code>Potential income</code> is kept as
+            estimated commission; it is not reported as paid.
           </p>
         </div>
       </div>

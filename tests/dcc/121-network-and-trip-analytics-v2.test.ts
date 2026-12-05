@@ -37,6 +37,7 @@ import {
 } from "@/lib/dcc/analytics/reporting";
 import { OPTIONS as collectOptions, POST as collectPost } from "@/app/api/v2/analytics/collect/route";
 import { GET as adminReportGet } from "@/app/api/admin/analytics/report/route";
+import { POST as reconcileImportPost } from "@/app/api/admin/commerce/reconcile-import/route";
 import {
   pollAndBridgeFareHarborOutcomes,
   pollAndBridgeGetYourGuideOutcomes,
@@ -2645,5 +2646,212 @@ describe("121 — DCC Network Traffic & Trip-Lifecycle Analytics v2", () => {
       1,
     );
     assert.equal(allConnectedReport.tripLifecycle?.milestones.stage10_confirmedOutcome, 1);
+  });
+
+  test("121n. Raw unmodified GetYourGuide and FareHarbor Partner Portal CSV exports reconcile end-to-end into Cruise Promenade Analytics v2", async () => {
+    resetTestSqliteStore();
+    resetCommercialMemoryStoreForTests();
+    const prevAdminKey = process.env.ADMIN_ACCESS_KEY;
+    process.env.ADMIN_ACCESS_KEY = "admin-reconcile-token-121n";
+
+    try {
+      const cpServerHeaders = new Headers({
+        host: "cruisepromenade.com",
+        origin: "https://cruisepromenade.com",
+        "x-dcc-internal-secret": "test-internal-secret-121",
+        "user-agent":
+          "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 Chrome/131.0 Safari/537.36",
+        "accept-language": "en-US,en;q=0.9",
+      });
+
+      // 1. Emit CP trip + GetYourGuide & FareHarbor seller handoffs (no `dcc_commercial_handoffs` rows — CP Redis/Analytics v2 only!)
+      await collectAnalyticsRawPayload({
+        rawBodyText: JSON.stringify({
+          deliveryId: "dlv_121n_raw_csv",
+          events: [
+            {
+              logicalEventId: "evt_121n_pv",
+              eventType: "page_viewed",
+              occurredAt: "2026-12-04T14:00:00.000Z",
+              site: "cruisepromenade",
+              environment: "production",
+              browserSeed: "bseed_121n_org",
+              sessionId: "sess_121n_org",
+              path: "/hosted-cruises/sixthman",
+              contentFamily: "hosted_group",
+            },
+            {
+              logicalEventId: "evt_121n_persisted",
+              eventType: "trip_persisted",
+              occurredAt: "2026-12-04T14:01:00.000Z",
+              site: "cruisepromenade",
+              environment: "production",
+              browserSeed: "bseed_121n_org",
+              sessionId: "sess_121n_org",
+              tripIdentifier: "CPPLAN121N",
+              contentFamily: "hosted_group",
+              partyHeadcountTotal: 2,
+            },
+            {
+              logicalEventId: "evt_121n_gyg_click",
+              eventType: "seller_handoff_initiated",
+              occurredAt: "2026-12-04T14:05:00.000Z",
+              site: "cruisepromenade",
+              environment: "production",
+              browserSeed: "bseed_121n_org",
+              sessionId: "sess_121n_org",
+              tripIdentifier: "CPPLAN121N",
+              handoffId: "hndf_cp_gyg_121n",
+              provider: "getyourguide",
+              contentFamily: "hosted_group",
+            },
+            {
+              logicalEventId: "evt_121n_fh_click",
+              eventType: "seller_handoff_initiated",
+              occurredAt: "2026-12-04T14:07:00.000Z",
+              site: "cruisepromenade",
+              environment: "production",
+              browserSeed: "bseed_121n_org",
+              sessionId: "sess_121n_org",
+              tripIdentifier: "CPPLAN121N",
+              handoffId: "hndf_cp_fh_121n",
+              provider: "fareharbor",
+              contentFamily: "hosted_group",
+            },
+          ],
+        }),
+        headers: cpServerHeaders,
+      });
+      await runAnalyticsWorker({ nowMs: Date.parse("2026-12-04T14:10:00.000Z") });
+
+      // 2. Upload raw GetYourGuide Partner Portal CSV (using `Booking reference`, `Potential income` only on row 1,
+      //    dot-containing `cruisepromenade.com__hndf_cp_gyg_121n` Campaign, plus a non-USD `EUR` settled row 2)
+      const rawGygCsv = [
+        "Booking reference,Booking date,Date of travel,Tour ID,Number of participants,Retail price,Potential income,Actual income,Currency,Campaign,Status",
+        "GYG9988121N,2026-12-04T14:15:00Z,2027-03-10,598272,2,$240.00,$19.20,,USD,cruisepromenade.com__hndf_cp_gyg_121n,Confirmed",
+        "GYG9988EUR1,2026-12-04T14:18:00Z,2027-03-12,412000,2,€180.00,€14.40,€14.40,EUR,cp_port_day_dublin,Confirmed",
+      ].join("\n");
+
+      const gygImport1 = await reconcileImportPost(
+        new Request("https://www.destinationcommandcenter.com/api/admin/commerce/reconcile-import", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: "Bearer admin-reconcile-token-121n",
+          },
+          body: JSON.stringify({
+            format: "csv",
+            defaultProvider: "getyourguide",
+            payload: rawGygCsv,
+          }),
+        }),
+      );
+      assert.equal(gygImport1.status, 200);
+      const gygJson1 = await gygImport1.json();
+      assert.equal(gygJson1.importedCount, 2);
+      assert.equal(gygJson1.rejectedCount, 0);
+
+      // Verify Potential income is NOT counted as verified paid USD commission, and EUR commission is NOT added to USD!
+      const afterPotentialReport = await buildNetworkAndTripAnalyticsReport({
+        environment: "production",
+        siteId: "cruisepromenade",
+        startIso: "2026-12-04T13:55:00.000Z",
+        endIso: "2026-12-04T15:30:00.000Z",
+        bypassCache: true,
+      });
+      assert.equal(afterPotentialReport.sites[0]?.confirmedBookings, 2);
+      assert.equal(afterPotentialReport.sites[0]?.verifiedCommissionsUsd, 0);
+      assert.equal(afterPotentialReport.tripLifecycle?.milestones.stage10_confirmedOutcome, 1);
+
+      // 3. Re-upload GYG CSV after tour completion when `Actual income` ($19.20 USD) settles:
+      //    updates commission in-place to $19.20 WITHOUT double-counting confirmedBookings!
+      const settledGygCsv = [
+        "Booking reference,Booking date,Date of travel,Tour ID,Number of participants,Retail price,Potential income,Actual income,Currency,Campaign,Status",
+        "GYG9988121N,2026-12-04T14:15:00Z,2027-03-10,598272,2,$240.00,$19.20,$19.20,USD,cruisepromenade.com__hndf_cp_gyg_121n,Paid",
+      ].join("\n");
+
+      const gygImport2 = await reconcileImportPost(
+        new Request("https://www.destinationcommandcenter.com/api/admin/commerce/reconcile-import", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: "Bearer admin-reconcile-token-121n",
+          },
+          body: JSON.stringify({
+            format: "csv",
+            defaultProvider: "getyourguide",
+            payload: settledGygCsv,
+          }),
+        }),
+      );
+      assert.equal(gygImport2.status, 200);
+
+      // 4. Upload raw FareHarbor Affiliate CSV with `#98765432` numeric Booking ID, `Voucher`, and `Affiliate payout`
+      const rawFhCsv = [
+        "Booking ID,Created at,Availability date,Item ID,Affiliate,Voucher,Subtotal,Affiliate payout,Status",
+        "#98765432,2026-12-04T14:25:00Z,2027-05-18,104215,aktourcenter,cp_juneau__hndf_cp_fh_121n,$350.00,$35.00,Booked",
+      ].join("\n");
+
+      const fhImport = await reconcileImportPost(
+        new Request("https://www.destinationcommandcenter.com/api/admin/commerce/reconcile-import", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: "Bearer admin-reconcile-token-121n",
+          },
+          body: JSON.stringify({
+            format: "csv",
+            defaultProvider: "fareharbor",
+            payload: rawFhCsv,
+          }),
+        }),
+      );
+      assert.equal(fhImport.status, 200);
+      const fhJson = await fhImport.json();
+      assert.equal(fhJson.importedCount, 1);
+      assert.equal(fhJson.rows[0]?.bookingRef, "98765432");
+
+      const finalReport = await buildNetworkAndTripAnalyticsReport({
+        environment: "production",
+        siteId: "cruisepromenade",
+        startIso: "2026-12-04T13:55:00.000Z",
+        endIso: "2026-12-04T15:30:00.000Z",
+        bypassCache: true,
+      });
+      // 2 GYG + 1 FareHarbor = 3 confirmed bookings; $19.20 + $35.00 = $54.20 USD verified commission!
+      assert.equal(finalReport.sites[0]?.confirmedBookings, 3);
+      assert.equal(finalReport.sites[0]?.verifiedCommissionsUsd, 54.2);
+      assert.equal(
+        finalReport.financialOutcomesSeparation?.verifiedAffiliateCommissionsUsd,
+        54.2,
+      );
+      assert.equal(
+        finalReport.commercialOutcomeFeeds?.getyourguide.status,
+        "webhook_or_reconcile_active",
+      );
+      assert.equal(
+        finalReport.commercialOutcomeFeeds?.getyourguide.verifiedBookingsInWindow,
+        2,
+      );
+      assert.equal(
+        finalReport.commercialOutcomeFeeds?.getyourguide.verifiedCommissionsUsdInWindow,
+        19.2,
+      );
+      assert.equal(
+        finalReport.commercialOutcomeFeeds?.fareharbor.status,
+        "webhook_or_reconcile_active",
+      );
+      assert.equal(
+        finalReport.commercialOutcomeFeeds?.fareharbor.verifiedBookingsInWindow,
+        1,
+      );
+      assert.equal(
+        finalReport.commercialOutcomeFeeds?.fareharbor.verifiedCommissionsUsdInWindow,
+        35,
+      );
+    } finally {
+      if (prevAdminKey === undefined) delete process.env.ADMIN_ACCESS_KEY;
+      else process.env.ADMIN_ACCESS_KEY = prevAdminKey;
+    }
   });
 });
