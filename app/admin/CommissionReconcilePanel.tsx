@@ -56,8 +56,8 @@ export default function CommissionReconcilePanel({
     const file = event.target.files?.[0];
     event.target.value = "";
     if (!file) return;
-    if (file.size > 5 * 1024 * 1024) {
-      setResult({ ok: false, error: "CSV file must be 5 MB or smaller." });
+    if (file.size > 4 * 1024 * 1024) {
+      setResult({ ok: false, error: "CSV file must be 4 MB or smaller." });
       return;
     }
     try {
