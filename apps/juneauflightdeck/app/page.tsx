@@ -79,13 +79,19 @@ export default async function HomePage({
     callerClientId: "ssr:juneauflightdeck.com",
   });
 
+  const coastalDate = carriedContext.payload.date || null;
+  const coastalCalendarMonthPath =
+    coastalDate && /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(coastalDate)
+      ? `${coastalDate.slice(0, 4)}/${coastalDate.slice(5, 7)}/`
+      : "";
+
   const coastalFareHarborHref = buildPortfolioHandoffUrl({
     originatingSite: "juneauflightdeck.com",
     provider: "fareharbor",
     providerAccount: "aktourcenter",
     productCode: "413056",
     destinationUrl:
-      "https://fareharbor.com/embeds/book/coastalhelicopters/items/413056/calendar/?asn=aktourcenter&asn-ref=jfd-home-coastal-icefield&full-items=yes",
+      `https://fareharbor.com/embeds/book/coastalhelicopters/items/413056/calendar/${coastalCalendarMonthPath}?asn=aktourcenter&asn-ref=jfd-home-coastal-icefield&full-items=yes`,
     campaign: "jfd-home-coastal-fhdn",
     sourcePage: "/",
     contextId: carriedContext.contextId,
