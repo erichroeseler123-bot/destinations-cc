@@ -1063,6 +1063,11 @@ export async function proxy(request: NextRequest, event?: NextFetchEvent) {
     if (pathname === "/guides/tour-catalog") {
       return NextResponse.redirect(new URL("/tours", request.url), 308);
     }
+    if (pathname === "/tours-for/first-time-visitors") {
+      const targetUrl = new URL("/guides/first-time-new-orleans-tours", request.url);
+      targetUrl.search = request.nextUrl.search;
+      return NextResponse.redirect(targetUrl, 308);
+    }
   }
 
   const wtonotRewrite = getWtonotHostRewrite(request);

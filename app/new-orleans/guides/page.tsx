@@ -25,6 +25,8 @@ const sections: GuideSection[] = [
       { href: "/guides/tonight", title: "What to do tonight", description: "Build the evening around live context, dinner, music, cruises, cocktails, and after-dark options." },
       { href: "/guides/this-weekend", title: "This weekend in New Orleans", description: "A wider view when you have more than one day to work with." },
       { href: "/guides/whats-happening", title: "What is happening around town", description: "Use the live city layer before choosing a fixed itinerary." },
+      { href: "/guides/plan-new-orleans-tours", title: "Step-by-step tour planning", description: "Map your stay, timing, and priorities into a realistic New Orleans tour plan." },
+      { href: "/french-quarter-welcome-stop", title: "French Quarter welcome stop", description: "Get oriented around central French Quarter meeting points and local concierge help." },
     ],
   },
   {
@@ -49,9 +51,11 @@ const sections: GuideSection[] = [
   },
   {
     eyebrow: "Comfort & logistics", title: "Transportation, walking, weather, and mobility", intro: "These are often the constraints that determine whether an experience is actually a good fit.", links: [
+      { href: "/guides/new-orleans-without-a-car", title: "Visiting New Orleans without a car", description: "How to get around French Quarter meeting points, streetcars, and hotel shuttles." },
       { href: "/guides/new-orleans-tours-with-transportation", title: "Tours where transportation matters", description: "Know when pickup or included transportation changes the decision." },
       { href: "/guides/best-swamp-tour-with-transportation", title: "Swamp tours with transportation", description: "Compare swamp options when you do not want to arrange your own ride." },
       { href: "/guides/new-orleans-swamp-tour-without-a-car", title: "Swamp tours without a car", description: "Plan the full commitment, not just the time on the boat." },
+      { href: "/guides/how-far-are-swamp-tours-from-new-orleans", title: "How far are swamp tours from New Orleans?", description: "Compare Luling, Lafitte, and bayou transfer times before choosing self-drive vs shuttle." },
       { href: "/guides/new-orleans-tours-with-minimal-walking", title: "Minimal-walking options", description: "Favor riding, cruising, and lower-footprint formats." },
       { href: "/guides/new-orleans-tours-limited-mobility", title: "Limited-mobility planning", description: "Use format and logistics as the first filter before booking." },
       { href: "/guides/best-new-orleans-tours-for-a-rainy-day", title: "Rainy-day options", description: "Shift the plan when outdoor exposure stops being the best move." },
@@ -59,6 +63,8 @@ const sections: GuideSection[] = [
   },
   {
     eyebrow: "Choose the experience", title: "Compare the big New Orleans decisions", intro: "Use the page that already owns the decision instead of opening twenty tabs or creating duplicate search pages.", links: [
+      { href: "/covered-swamp-boat-tours", title: "Covered swamp boat tours", description: "Compare shaded, all-ages bayou boats with calm sightseeing and pickup options." },
+      { href: "/jazz-music-tours", title: "Jazz & live-music tours", description: "Explore Mississippi River jazz cruises and live New Orleans music experiences." },
       { href: "/food-tours", title: "Food & cocktail tours", description: "Compare the currently bookable cocktail-focused walking experiences and what they actually include." },
       { href: "/ghost-tours", title: "Ghost & haunted-history tours", description: "Compare after-dark walking format, age fit, folklore, and practical route considerations." },
       { href: "/guides/new-orleans-tours-near-french-quarter", title: "French Quarter walking & nearby tours", description: "Start with central meeting points, walking experiences, and options that work without renting a car." },
@@ -67,6 +73,7 @@ const sections: GuideSection[] = [
       { href: "/guides/oak-alley-vs-whitney-plantation-vs-swamp-tour", title: "Oak Alley vs Whitney vs Swamp Tour", description: "Compare River Road plantations against bayou swamp tours or full-day combination trips." },
       { href: "/compare/whitney-vs-oak-alley", title: "Whitney Plantation vs Oak Alley", description: "Compare historical focus, setting, and what kind of visit you want." },
       { href: "/guides/daytime-vs-evening-jazz-cruise-new-orleans", title: "Daytime vs evening jazz cruise", description: "Choose based on schedule, atmosphere, meal plan, and what you want the river experience to feel like." },
+      { href: "/guides/jazz-cruise-dinner-or-sightseeing", title: "Jazz cruise: dinner vs sightseeing", description: "Decide whether the Creole buffet seating or sightseeing-only river ticket fits your night." },
       { href: "/compare/natchez-vs-city-of-new-orleans-riverboat", title: "NATCHEZ vs CITY of NEW ORLEANS", description: "Compare the two riverboat choices without treating them as interchangeable." },
     ],
   },

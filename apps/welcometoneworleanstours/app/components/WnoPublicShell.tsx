@@ -156,11 +156,17 @@ export function WnoPublicFooter() {
             <Link href="/city-tours">French Quarter</Link>
             <Link href="/riverboat-cruises">Jazz Riverboats</Link>
             <Link href="/plantation-tours">River Road History</Link>
+            <Link href="/guides">Planning Guides</Link>
             <Link href="/areas">Areas &amp; Basins</Link>
             <Link href="/operators">Operators</Link>
             <Link href="/tours">All Tours</Link>
             <Link href="/help-me-choose">Concierge Help</Link>
+            <Link href="/faq">FAQ</Link>
+            <Link href="/cancellation-policy">Cancellation Policy</Link>
+            <Link href="/accessibility">Accessibility</Link>
             <Link href="/about">About</Link>
+            <Link href="/contact">Contact</Link>
+            <Link href="/terms">Terms</Link>
             <Link href="/privacy">Privacy</Link>
           </nav>
         </div>

@@ -210,9 +210,13 @@ function cardEyebrow(categorySlug: string, index: number, productSlug: string) {
 function getCategoryRelatedLinks(categorySlug: string) {
   if (["swamp-tours", "airboat-tours", "covered-swamp-boat-tours"].includes(categorySlug)) {
     return [
+      ...(categorySlug !== "covered-swamp-boat-tours"
+        ? [{ href: "/covered-swamp-boat-tours", title: "Covered Swamp Boat Tours", desc: "Shaded, all-ages bayou boats with calm sightseeing." }]
+        : []),
       { href: "/compare/covered-swamp-boat-vs-airboat", title: "Covered Boat vs Airboat", desc: "Compare shade, noise, speed and family comfort." },
       { href: "/compare/small-vs-large-airboat", title: "Small vs Large Airboat", desc: "6–12 passenger vs 15–27 passenger comparison." },
       { href: "/compare/swamp-tour-with-vs-without-transportation", title: "With Pickup vs Self-Drive", desc: "How pickup affects total excursion duration." },
+      { href: "/guides/how-far-are-swamp-tours-from-new-orleans", title: "How Far Are Swamp Tours?", desc: "Drive times, bayou corridors, and transfer distances from downtown." },
       { href: "/guides/best-new-orleans-swamp-tour", title: "Best Swamp Tour Guide", desc: "How to choose the right format for your group." },
       { href: "/guides/best-swamp-tour-with-transportation", title: "Swamp Tours With Transportation", desc: "No-car pickup choices from downtown and French Quarter." },
       { href: "/guides/how-long-does-a-swamp-tour-take", title: "How Long Does It Take?", desc: "Door-to-door timeline breakdowns." },
@@ -220,6 +224,10 @@ function getCategoryRelatedLinks(categorySlug: string) {
   }
   if (categorySlug === "riverboat-cruises" || categorySlug === "jazz-music-tours") {
     return [
+      ...(categorySlug !== "jazz-music-tours"
+        ? [{ href: "/jazz-music-tours", title: "Jazz & Live Music Tours", desc: "Explore steamboat jazz cruises and New Orleans music experiences." }]
+        : []),
+      { href: "/guides/jazz-cruise-dinner-or-sightseeing", title: "Dinner vs Sightseeing Jazz Cruise", desc: "Decide whether to add the Creole buffet or book sightseeing-only." },
       { href: "/compare/natchez-vs-city-of-new-orleans-riverboat", title: "NATCHEZ vs Riverboat CITY", desc: "Compare classic steamboat jazz vs modern 75-min sightseeing." },
       { href: "/compare/best-new-orleans-tour-if-you-only-have-3-hours", title: "Tours Under 3 Hours", desc: "Short excursions that fit tight schedules." },
       { href: "/guides/things-to-do-before-a-cruise-new-orleans", title: "Before a Cruise Port Day", desc: "Pre-cruise sightseeing and luggage-friendly ideas." },
@@ -244,14 +252,18 @@ function getCategoryRelatedLinks(categorySlug: string) {
   if (categorySlug === "walking-tours") {
     return [
       { href: "/garden-district-tours", title: "Garden District City Tours", desc: "See St. Charles Ave mansions by air-conditioned coach." },
+      { href: "/french-quarter-welcome-stop", title: "French Quarter Welcome Stop", desc: "Central orientation point and local concierge help in the Quarter." },
       { href: "/guides/new-orleans-tours-near-french-quarter", title: "Tours Near French Quarter", desc: "Easy departures within walking distance." },
       { href: "/guides/new-orleans-tours-that-fit-before-dinner", title: "Tours Before Dinner", desc: "Afternoon walking and cocktail options." },
       { href: "/compare/best-new-orleans-tour-if-you-only-have-3-hours", title: "Tours Under 3 Hours", desc: "Short excursions for a quick visit." },
     ];
   }
   return [
+    { href: "/guides/first-time-new-orleans-tours", title: "First-Time Visitor Matcher", desc: "Match your hotel, car access, and schedule to verified tours." },
+    { href: "/guides/plan-new-orleans-tours", title: "Step-by-Step Tour Planner", desc: "Structure your days around neighborhood and transit timing." },
+    { href: "/guides/new-orleans-without-a-car", title: "New Orleans Without a Car", desc: "Walkable French Quarter meeting points and hotel shuttle picks." },
+    { href: "/french-quarter-welcome-stop", title: "French Quarter Welcome Stop", desc: "Central French Quarter orientation and departure guidance." },
     { href: "/compare/best-new-orleans-tour-if-you-only-have-3-hours", title: "Tours Under 3 Hours", desc: "Short city, walking, and river options." },
-    { href: "/guides/first-time-new-orleans-tours", title: "First-Time Visitor Guide", desc: "The core tours everyone starts with." },
     { href: "/guides/new-orleans-tours-for-families", title: "Family-Friendly Tours", desc: "Best options for kids, strollers, and all ages." },
     { href: "/compare", title: "Tour Comparisons", desc: "Side-by-side decision guides for every tour type." },
   ];

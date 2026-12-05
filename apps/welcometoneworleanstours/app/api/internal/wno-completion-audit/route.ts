@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getExperienceGraphGovernanceSummary } from "@/app/new-orleans/data/experienceGraphGovernance";
+import { requireWnoInternalAuditAuth } from "../_auth";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -16,11 +17,15 @@ const RUNTIME_VERIFICATION = {
   scope: "error/fatal runtime logs for current production deployment",
 } as const;
 
-async function fetchState(path: string) {
+async function fetchState(path: string, forwardAuthHeader?: string) {
   try {
+    const headers: Record<string, string> = { "User-Agent": "WNO completion audit" };
+    if (forwardAuthHeader && path.startsWith("/api/internal/")) {
+      headers.Authorization = forwardAuthHeader;
+    }
     const response = await fetch(`${ORIGIN}${path}${path.includes("?") ? "&" : "?"}completionAudit=${Date.now()}`, {
       cache: "no-store",
-      headers: { "User-Agent": "WNO completion audit" },
+      headers,
     });
     const text = await response.text();
     return { path, status: response.status, ok: response.ok, text };
@@ -33,15 +38,18 @@ function json(text: string) {
   try { return JSON.parse(text); } catch { return null; }
 }
 
-export async function GET() {
+export async function GET(request: Request) {
+  const auth = requireWnoInternalAuditAuth(request);
+  if (!auth.ok) return auth.response;
+
   const startedAt = Date.now();
   const graph = getExperienceGraphGovernanceSummary();
 
   const [productionState, seoState, linkState, imageState, legacyCombo, today, tonight] = await Promise.all([
-    fetchState("/api/internal/wno-production-audit"),
-    fetchState("/api/internal/wno-seo-audit"),
-    fetchState("/api/internal/wno-link-audit"),
-    fetchState("/api/internal/wno-image-audit"),
+    fetchState("/api/internal/wno-production-audit", auth.forwardAuthHeader),
+    fetchState("/api/internal/wno-seo-audit", auth.forwardAuthHeader),
+    fetchState("/api/internal/wno-link-audit", auth.forwardAuthHeader),
+    fetchState("/api/internal/wno-image-audit", auth.forwardAuthHeader),
     fetchState(LEGACY_COMBO),
     fetchState(TODAY),
     fetchState(TONIGHT),

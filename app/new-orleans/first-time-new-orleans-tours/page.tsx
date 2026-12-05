@@ -178,6 +178,36 @@ export default async function FirstTimeNewOrleansToursPage(
             Swamp tours without a car
           </Link>
           <Link
+            href="/guides/new-orleans-without-a-car"
+            className="rounded-full border border-[#1e1915]/20 bg-[#fffdf9] px-4 py-2 text-sm font-medium text-[#1e1915] hover:border-[#163828] transition"
+          >
+            Visiting New Orleans without a car
+          </Link>
+          <Link
+            href="/guides/plan-new-orleans-tours"
+            className="rounded-full border border-[#1e1915]/20 bg-[#fffdf9] px-4 py-2 text-sm font-medium text-[#1e1915] hover:border-[#163828] transition"
+          >
+            Step-by-step tour planning
+          </Link>
+          <Link
+            href="/covered-swamp-boat-tours"
+            className="rounded-full border border-[#1e1915]/20 bg-[#fffdf9] px-4 py-2 text-sm font-medium text-[#1e1915] hover:border-[#163828] transition"
+          >
+            Covered swamp boat tours
+          </Link>
+          <Link
+            href="/jazz-music-tours"
+            className="rounded-full border border-[#1e1915]/20 bg-[#fffdf9] px-4 py-2 text-sm font-medium text-[#1e1915] hover:border-[#163828] transition"
+          >
+            Jazz &amp; live-music tours
+          </Link>
+          <Link
+            href="/french-quarter-welcome-stop"
+            className="rounded-full border border-[#1e1915]/20 bg-[#fffdf9] px-4 py-2 text-sm font-medium text-[#1e1915] hover:border-[#163828] transition"
+          >
+            French Quarter welcome stop
+          </Link>
+          <Link
             href="/guides/things-to-do-in-new-orleans-today"
             className="rounded-full border border-[#1e1915]/20 bg-[#fffdf9] px-4 py-2 text-sm font-medium text-[#1e1915] hover:border-[#163828] transition"
           >

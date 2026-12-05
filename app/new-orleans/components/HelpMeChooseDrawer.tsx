@@ -72,7 +72,7 @@ export default function HelpMeChooseDrawer({ isOpen, onClose }: HelpMeChooseDraw
             <h3 className="font-sans text-sm font-bold uppercase tracking-widest text-white/80 mb-4">
               First Time Visitor?
             </h3>
-            <Link href="/tours-for/first-time-visitors" className={styles.nolaButton} onClick={onClose}>
+            <Link href="/guides/first-time-new-orleans-tours" className={styles.nolaButton} onClick={onClose}>
               View First-Timer Recommendations
             </Link>
           </div>
