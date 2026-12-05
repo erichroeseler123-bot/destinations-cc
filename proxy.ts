@@ -856,6 +856,18 @@ export async function proxy(request: NextRequest, event?: NextFetchEvent) {
     return NextResponse.redirect(`https://www.lastfrontiershoreexcursions.com${request.nextUrl.pathname}${request.nextUrl.search}`, 308);
   }
 
+  // Enforce apex canonical host redirection for /ports/ketchikan on www.destinationcommandcenter.com
+  if (
+    host.toLowerCase() === "www.destinationcommandcenter.com" &&
+    (request.nextUrl.pathname === "/ports/ketchikan" ||
+      request.nextUrl.pathname === "/ports/ketchikan/")
+  ) {
+    return NextResponse.redirect(
+      `https://destinationcommandcenter.com/ports/ketchikan${request.nextUrl.search}`,
+      308,
+    );
+  }
+
   // Opaque cross-domain trip-context redemption: validate server-side, store ONLY opaque reference in Secure HttpOnly first-party cookie on success, and 302 strip from URL
   if (
     request.method === "GET" &&
